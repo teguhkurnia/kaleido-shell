@@ -1,0 +1,178 @@
+import Quickshell
+import Quickshell.Services.Notifications
+import QtQuick
+
+Rectangle {
+  id: card
+  required property var notification
+  property color cardColor: Theme.card
+  property bool clickToDismiss: false
+  property bool autoHide: false
+
+  readonly property bool critical: notification?.urgency === NotificationUrgency.Critical
+  readonly property bool hovered: cardMouse.containsMouse
+  readonly property string iconSource: {
+    // notification.image berasal dari hint image-path (bisa image://icon/... atau file:)
+    const img = String(notification?.image ?? "")
+    if (img.startsWith("image://icon//")) return "file://" + img.slice("image://icon/".length)
+    if (img !== "") return img
+    const ic = String(notification?.appIcon ?? "")
+    if (ic === "") return ""
+    if (ic.startsWith("/")) return "file://" + ic
+    if (ic.startsWith("file:") || ic.startsWith("image:")) return ic
+    return Quickshell.iconPath(ic, "")
+  }
+
+  height: body.implicitHeight + 24
+  radius: 14
+  color: cardColor
+  border.width: 1
+  border.color: card.critical ? Theme.accent : Theme.card
+
+  Timer {
+    interval: Notifier.popupTimeout(card.notification)
+    running: card.autoHide && !card.hovered && interval > 0
+    onTriggered: Notifier.removePopup(card.notification)
+  }
+
+  // Klik kartu (khusus popup) untuk menutup notifikasi
+  MouseArea {
+    id: cardMouse
+    anchors.fill: parent
+    enabled: card.clickToDismiss
+    hoverEnabled: true
+    cursorShape: card.clickToDismiss ? Qt.PointingHandCursor : Qt.ArrowCursor
+    onClicked: Notifier.dismiss(card.notification)
+  }
+
+  Column {
+    id: body
+    anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 12; leftMargin: 12; rightMargin: 12 }
+    spacing: 8
+
+    Row {
+      width: parent.width
+      spacing: 10
+
+      Rectangle {
+        width: 36; height: 36; radius: 10
+        color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.45)
+
+        Image {
+          id: appIcon
+          anchors.centerIn: parent
+          width: 24; height: 24
+          asynchronous: true
+          sourceSize { width: 48; height: 48 }
+          source: card.iconSource
+          fillMode: Image.PreserveAspectFit
+          visible: status === Image.Ready
+        }
+
+        Text {
+          visible: !appIcon.visible
+          anchors.centerIn: parent
+          text: "notifications"
+          font.family: "Material Symbols Rounded"
+          font.pixelSize: 20
+          color: Theme.accent
+        }
+      }
+
+      Column {
+        width: parent.width - 36 - 22 - 20
+        spacing: 2
+
+        Text {
+          width: parent.width
+          visible: text !== ""
+          text: card.notification?.appName ?? ""
+          color: Theme.dim
+          font.pixelSize: 10
+          elide: Text.ElideRight
+        }
+
+        Text {
+          width: parent.width
+          text: card.notification?.summary ?? ""
+          color: Theme.fg
+          font.pixelSize: 13
+          font.weight: Font.DemiBold
+          wrapMode: Text.Wrap
+          maximumLineCount: 2
+          elide: Text.ElideRight
+          textFormat: Text.PlainText
+        }
+
+        Text {
+          width: parent.width
+          visible: text !== ""
+          text: card.notification?.body ?? ""
+          color: Theme.fg
+          font.pixelSize: 11
+          wrapMode: Text.Wrap
+          maximumLineCount: 4
+          elide: Text.ElideRight
+          textFormat: Text.PlainText
+        }
+      }
+
+      Rectangle {
+        width: 22; height: 22; radius: 11
+        color: closeMouse.containsMouse ? Theme.dim : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.45)
+
+        Text {
+          anchors.centerIn: parent
+          text: "close"
+          font.family: "Material Symbols Rounded"
+          font.pixelSize: 13
+          color: closeMouse.containsMouse ? Theme.bg : Theme.accent
+        }
+
+        MouseArea {
+          id: closeMouse
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: Notifier.dismiss(card.notification)
+        }
+      }
+    }
+
+    // Tombol aksi notifikasi (jika dikirim aplikasi)
+    Flow {
+      visible: (card.notification?.actions?.length ?? 0) > 0
+      width: parent.width
+      spacing: 6
+
+      Repeater {
+        model: card.notification?.actions ?? []
+
+        Rectangle {
+          id: actionChip
+          required property var modelData
+          width: actionLabel.implicitWidth + 20
+          height: 24
+          radius: 12
+          color: actionMouse.containsMouse ? Theme.accent : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55)
+
+          Text {
+            id: actionLabel
+            anchors.centerIn: parent
+            text: actionChip.modelData?.text ?? ""
+            font.pixelSize: 11
+            color: actionMouse.containsMouse ? Theme.bg : Theme.fg
+          }
+
+          MouseArea {
+            id: actionMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: Notifier.invokeAction(card.notification, actionChip.modelData)
+          }
+        }
+      }
+    }
+  }
+}
