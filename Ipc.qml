@@ -9,6 +9,7 @@ Singleton {
   signal launcherToggleRequested()
   signal clipboardToggleRequested()
   signal emojiToggleRequested()
+  signal windowsToggleRequested()
   signal powerToggleRequested()
   signal lockRequested()
 
@@ -19,6 +20,7 @@ Singleton {
     function launcher(): void { bus.launcherToggleRequested() }
     function clipboard(): void { bus.clipboardToggleRequested() }
     function emoji(): void { bus.emojiToggleRequested() }
+    function windows(): void { bus.windowsToggleRequested() }
     function power(): void { bus.powerToggleRequested() }
     function lock(): void { bus.lockRequested() }
   }

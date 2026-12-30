@@ -10,8 +10,9 @@ Singleton {
   readonly property bool luaConfig: true
 
   // Sinkronisasi warna otomatis dari wallpaper (awww + matugen)
-  // matugen juga menulis tema kitty/btop/rofi lewat ~/.config/matugen/config.toml
+  // matugen juga menulis tema kitty/btop/rofi/hyprland/starship lewat ~/.config/matugen/config.toml
   property bool autoWallpaperPalette: true
+  property bool autoThemeSchedule: false
   property string matugenMode: "dark"
   property string matugenType: "scheme-tonal-spot"
   property string lastSourceKey: ""
@@ -89,6 +90,21 @@ Singleton {
     if (!awwwQuery.running && !matugenProc.running) awwwQuery.running = true
   }
 
+  // Jadwal tema: terang 06:00-17:59, gelap 18:00-05:59
+  function applyScheduledTheme() {
+    if (!theme.autoThemeSchedule) return
+    const hour = new Date().getHours()
+    const target = (hour >= 6 && hour < 18) ? "light" : "dark"
+    if (theme.matugenMode === target) return
+    theme.matugenMode = target
+    theme.refreshPalette()
+  }
+
+  function setAutoThemeSchedule(enabled) {
+    theme.autoThemeSchedule = !!enabled
+    if (theme.autoThemeSchedule) theme.applyScheduledTheme()
+  }
+
   function updateFromAwww(jsonText) {
     try {
       const data = JSON.parse(jsonText)
@@ -146,6 +162,18 @@ Singleton {
     stdout: StdioCollector {
       onStreamFinished: theme.applyPalette(text.trim())
     }
+    onExited: (exitCode, exitStatus) => {
+      // Terapkan lagi warna border Hyprland hasil template matugen
+      if (exitCode === 0) Quickshell.execDetached(["hyprctl", "reload"])
+    }
+  }
+
+  Timer {
+    interval: 60000
+    running: theme.autoThemeSchedule
+    repeat: true
+    triggeredOnStart: true
+    onTriggered: theme.applyScheduledTheme()
   }
 
   Timer {

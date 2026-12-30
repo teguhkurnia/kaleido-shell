@@ -54,7 +54,8 @@ Rectangle {
   ]
   readonly property var sources: [
     { label: "Alpha Coders", value: "alphacoders" },
-    { label: "Wallhaven", value: "wallhaven" }
+    { label: "Wallhaven", value: "wallhaven" },
+    { label: "Lokal", value: "local" }
   ]
   readonly property var quickActions: [
     { label: "Terminal", icon: "terminal", cmd: ["kitty"] },
@@ -74,8 +75,13 @@ Rectangle {
   function openWallpaperTab() {
     hub.tab = "wallpaper"
     hub.notice = ""
-    if (hub.apiKey === "") apiKeyFile.reload()
-    if (hub.results.length === 0 && !searchProc.running) hub.search(queryInput.text)
+    if (hub.source !== "local" && hub.apiKey === "") apiKeyFile.reload()
+    if (hub.source === "local") {
+      hub.buildLocalResults(queryInput.text)
+      if ((LocalWallpapers.items ?? []).length === 0) LocalWallpapers.scan()
+    } else if (hub.results.length === 0 && !searchProc.running) {
+      hub.search(queryInput.text)
+    }
   }
 
   function closeModal() {
@@ -103,6 +109,14 @@ Rectangle {
   }
 
   function search(text, force) {
+    if (hub.source === "local") {
+      hub.activeSource = "local"
+      hub.loading = false
+      hub.pendingCacheKey = ""
+      if ((LocalWallpapers.items ?? []).length === 0) LocalWallpapers.scan()
+      hub.buildLocalResults(text)
+      return
+    }
     if (searchProc.running) return
     hub.notice = ""
     hub.restartAfterLoad = false
@@ -159,6 +173,35 @@ Rectangle {
       url = base + "/contents?" + params + "&sort=" + sortA
     }
     searchProc.exec(["curl", "-sSL", "--max-time", "20", url])
+  }
+
+  function buildLocalResults(text) {
+    hub.notice = ""
+    let list = LocalWallpapers.filtered(text)
+    if (hub.sort === "top") {
+      list.sort((a, b) => (LocalWallpapers.isFavorite(b.path) ? 1 : 0) - (LocalWallpapers.isFavorite(a.path) ? 1 : 0)
+        || String(a.name).localeCompare(String(b.name)))
+    } else if (hub.sort === "new") {
+      list.sort((a, b) => (b.mtime ?? 0) - (a.mtime ?? 0))
+    } else {
+      list = list.slice().sort(() => Math.random() - 0.5)
+    }
+    hub.results = list
+    if (list.length === 0 && !LocalWallpapers.loading) hub.notice = "Tidak ada wallpaper lokal"
+  }
+
+  function toggleThemeSchedule() {
+    Theme.setAutoThemeSchedule(!Theme.autoThemeSchedule)
+  }
+
+  Connections {
+    target: LocalWallpapers
+    function onItemsChanged() {
+      if (hub.source === "local" && hub.tab === "wallpaper") hub.buildLocalResults(queryInput.text)
+    }
+    function onFavoritesChanged() {
+      if (hub.source === "local" && hub.tab === "wallpaper") hub.buildLocalResults(queryInput.text)
+    }
   }
 
   function handleSearch(text) {
@@ -218,6 +261,16 @@ Rectangle {
     if (applyProc.running || hub.applyingId !== "") return
     hub.notice = ""
     hub.applyingId = item.id
+    if (item.source === "local") {
+      LocalWallpapers.currentPath = item.path
+      applyProc.exec([
+        "awww", "img", item.path,
+        "--transition-type", "grow",
+        "--transition-duration", "0.5",
+        "--transition-fps", "60"
+      ])
+      return
+    }
     const ext = String(item.path).split(".").pop().toLowerCase() || "jpg"
     const prefix = item.source === "wallhaven" ? "wallhaven" : "alphacoders"
     const base = prefix + "-" + String(item.id) + "." + ext
@@ -496,6 +549,34 @@ Rectangle {
             }
           }
 
+          Rectangle {
+            width: tabSystemLabel.implicitWidth + 24
+            height: 28
+            radius: 14
+            color: hub.tab === "sistem"
+              ? Theme.accent
+              : (tabSystemMouse.containsMouse ? Theme.dim : Theme.card)
+
+            Text {
+              id: tabSystemLabel
+              anchors.centerIn: parent
+              text: "Sistem"
+              font.pixelSize: 12
+              color: hub.tab === "sistem" ? Theme.bg : Theme.fg
+            }
+
+            MouseArea {
+              id: tabSystemMouse
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: {
+                hub.notice = ""
+                hub.tab = "sistem"
+              }
+            }
+          }
+
         }
 
         Item {
@@ -572,6 +653,22 @@ Rectangle {
                   onClicked: Notifier.clearAll()
                 }
               }
+
+              PanelChip {
+                text: Notifier.dndSchedule ? "DND otomatis (22–07): Ya" : "DND otomatis (22–07): Tidak"
+                active: Notifier.dndSchedule
+                onClicked: Notifier.setDndSchedule(!Notifier.dndSchedule)
+              }
+
+              Repeater {
+                model: Notifier.mutedApps
+                PanelChip {
+                  required property string modelData
+                  text: "Bisu: " + modelData
+                  active: true
+                  onClicked: Notifier.toggleAppMute(modelData)
+                }
+              }
             }
 
             // Riwayat notifikasi (terbaru di atas)
@@ -592,7 +689,7 @@ Rectangle {
                 spacing: 8
 
                 Text {
-                  visible: Notifier.history.length === 0
+                  visible: Notifier.history.length === 0 && Notifier.persistedOnly.length === 0
                   text: "Tidak ada notifikasi"
                   color: Theme.dim
                   font.pixelSize: 11
@@ -604,6 +701,16 @@ Rectangle {
                   NotificationCard {
                     required property var modelData
                     notification: modelData
+                    width: notifCol.width
+                  }
+                }
+
+                Repeater {
+                  model: Notifier.persistedOnly
+
+                  SavedNotificationCard {
+                    required property var modelData
+                    record: modelData
                     width: notifCol.width
                   }
                 }
@@ -681,6 +788,12 @@ Rectangle {
                       cursorShape: Qt.PointingHandCursor
                       onClicked: hub.toggleAuto()
                     }
+                  }
+
+                  PanelChip {
+                    text: Theme.autoThemeSchedule ? "Jadwal tema: Ya" : "Jadwal tema: Tidak"
+                    active: Theme.autoThemeSchedule
+                    onClicked: hub.toggleThemeSchedule()
                   }
                 }
 
@@ -778,6 +891,12 @@ Rectangle {
               }
           }
 
+          // Tab Sistem: audio, jaringan, bluetooth, profil daya, baterai, ringkasan
+          SystemPanel {
+            visible: hub.tab === "sistem"
+            anchors.fill: parent
+          }
+
           // Tab Wallpaper Online (daftar baru dimuat saat tab ini dibuka)
           Item {
             id: wallpaperTab
@@ -803,14 +922,21 @@ Rectangle {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: hub.search(queryInput.text, true)
+                onClicked: {
+                  if (hub.source === "local") {
+                    LocalWallpapers.scan()
+                    hub.buildLocalResults(queryInput.text)
+                  } else {
+                    hub.search(queryInput.text, true)
+                  }
+                }
               }
             }
 
             Text {
               id: wallpaperTitle
               anchors { left: parent.left; verticalCenter: refreshBtn.verticalCenter }
-              text: "Wallpaper Online"
+              text: hub.source === "local" ? "Wallpaper Lokal" : "Wallpaper Online"
               color: Theme.fg
               font.pixelSize: 13
               font.weight: Font.DemiBold
@@ -953,9 +1079,30 @@ Rectangle {
               }
             }
 
+            Flow {
+              id: slideFlow
+              anchors { top: sortFlow.bottom; left: parent.left; right: parent.right; topMargin: 8 }
+              spacing: 6
+
+              PanelChip {
+                text: LocalWallpapers.slideshowEnabled ? "Slideshow: Ya" : "Slideshow: Tidak"
+                active: LocalWallpapers.slideshowEnabled
+                onClicked: LocalWallpapers.slideshowEnabled = !LocalWallpapers.slideshowEnabled
+              }
+
+              PanelChip {
+                text: "Interval: " + LocalWallpapers.slideshowMinutes + "m"
+                onClicked: {
+                  const opts = [5, 15, 60]
+                  const i = opts.indexOf(LocalWallpapers.slideshowMinutes)
+                  LocalWallpapers.slideshowMinutes = opts[(i + 1) % opts.length]
+                }
+              }
+            }
+
             Text {
               id: statusText
-              anchors { top: sortFlow.bottom; left: parent.left; right: parent.right; topMargin: 6 }
+              anchors { top: slideFlow.bottom; left: parent.left; right: parent.right; topMargin: 6 }
               height: 14
               text: hub.statusText
               color: Theme.dim
@@ -998,10 +1145,13 @@ Rectangle {
                 }
 
                 Text {
-                  anchors { left: parent.left; bottom: parent.bottom; leftMargin: 8; bottomMargin: 5 }
-                  text: tile.modelData.resolution
+                  anchors { left: parent.left; bottom: parent.bottom; leftMargin: 8; bottomMargin: 5; right: parent.right; rightMargin: 34 }
+                  text: tile.modelData.source === "local"
+                    ? (tile.modelData.name ?? "Lokal")
+                    : tile.modelData.resolution
                   color: Theme.dim
                   font.pixelSize: 10
+                  elide: Text.ElideRight
                 }
 
                 // Overlay status saat wallpaper sedang diterapkan
@@ -1033,6 +1183,29 @@ Rectangle {
                   anchors.fill: parent
                   cursorShape: Qt.PointingHandCursor
                   onClicked: hub.applyWallpaper(tile.modelData)
+                }
+
+                // Favorit khusus wallpaper lokal
+                Rectangle {
+                  visible: tile.modelData.source === "local"
+                  anchors { top: parent.top; right: parent.right; topMargin: 10; rightMargin: 10 }
+                  width: 24; height: 24; radius: 12
+                  color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.75)
+
+                  Text {
+                    anchors.centerIn: parent
+                    readonly property bool fav: (LocalWallpapers.favorites ?? []).indexOf(tile.modelData.path) !== -1
+                    text: fav ? "favorite" : "favorite_border"
+                    font.family: "Material Symbols Rounded"
+                    font.pixelSize: 15
+                    color: fav ? Theme.accent : Theme.fg
+                  }
+
+                  MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: LocalWallpapers.toggleFavorite(tile.modelData.path)
+                  }
                 }
               }
             }

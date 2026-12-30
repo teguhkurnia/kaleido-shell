@@ -14,6 +14,7 @@ ShellRoot {
       Bar { screen: scope.modelData }
       DesktopClock { screen: scope.modelData }
       VolumeOsd { screen: scope.modelData }
+      BrightnessOsd { screen: scope.modelData }
       NotificationPopups { screen: scope.modelData }
       Launcher { screen: scope.modelData }
     }

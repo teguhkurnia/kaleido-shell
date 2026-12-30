@@ -17,6 +17,7 @@ Row {
   property int ram: 0
   property int brightness: 0
   property bool hasBacklight: false
+  property int lastBrightness: -1
   property double lastRx: -1
   property double lastTx: -1
   property double lastNetTime: 0
@@ -129,12 +130,16 @@ Row {
         if (parts.length >= 4 && parts[1] === "backlight") {
           const pct = parseInt(parts[3], 10)
           if (!isNaN(pct)) {
+            const changed = status.lastBrightness >= 0 && status.lastBrightness !== pct
+            status.lastBrightness = pct
             status.brightness = pct
             status.hasBacklight = true
+            if (changed) Osd.showBrightness(pct)
             return
           }
         }
         status.hasBacklight = false
+        status.lastBrightness = -1
       }
     }
   }
@@ -143,11 +148,39 @@ Row {
     onExited: brightnessRead.running = true
   }
   Timer {
-    interval: 5000; running: true; repeat: true; triggeredOnStart: true
+    interval: 2000; running: true; repeat: true; triggeredOnStart: true
     onTriggered: if (!brightnessRead.running) brightnessRead.running = true
   }
 
   PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
+
+  // Peringatan baterai lemah (hanya laptop; desktop tidak menjalankan apa pun)
+  property bool batteryWarned: false
+  Timer {
+    interval: 60000
+    running: UPower.displayDevice.isLaptopBattery
+    repeat: true
+    triggeredOnStart: true
+    onTriggered: {
+      const dev = UPower.displayDevice
+      if (!dev || !dev.isLaptopBattery) return
+      const pct = Math.round((dev.percentage ?? 0) * 100)
+      const charging = dev.state === UPowerDeviceState.Charging
+        || dev.state === UPowerDeviceState.FullyCharged
+        || dev.state === UPowerDeviceState.PendingCharge
+      if (pct <= 15 && !charging) {
+        if (!status.batteryWarned) {
+          status.batteryWarned = true
+          Quickshell.execDetached([
+            "notify-send", "-a", "Kaleido", "-u", "critical",
+            "Baterai lemah", pct + "% tersisa — segera hubungkan charger."
+          ])
+        }
+      } else if (pct > 20 || charging) {
+        status.batteryWarned = false
+      }
+    }
+  }
 
   // Ikon system tray (hanya monitor utama)
   Tray {

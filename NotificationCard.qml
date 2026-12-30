@@ -80,7 +80,7 @@ Rectangle {
       }
 
       Column {
-        width: parent.width - 36 - 22 - 20
+        width: parent.width - 36 - 22 - 22 - 30
         spacing: 2
 
         Text {
@@ -114,6 +114,29 @@ Rectangle {
           maximumLineCount: 4
           elide: Text.ElideRight
           textFormat: Text.PlainText
+        }
+      }
+
+      Rectangle {
+        width: 22; height: 22; radius: 11
+        color: muteMouse.containsMouse ? Theme.dim : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.45)
+
+        Text {
+          anchors.centerIn: parent
+          text: Notifier.isAppMuted(card.notification?.appName) ? "notifications_off" : "notifications"
+          font.family: "Material Symbols Rounded"
+          font.pixelSize: 13
+          color: Notifier.isAppMuted(card.notification?.appName)
+            ? Theme.accent
+            : (muteMouse.containsMouse ? Theme.bg : Theme.fg)
+        }
+
+        MouseArea {
+          id: muteMouse
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: Notifier.toggleAppMute(card.notification?.appName)
         }
       }
 

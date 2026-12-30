@@ -15,9 +15,51 @@ PanelWindow {
   property bool clipLoading: false
   property var emojiItems: []
   property bool emojiLoading: false
+  property string calcExpr: ""
+  property string calcResult: ""
+  property string calcFor: ""
+  property bool calcRunning: false
+  property bool calcPending: false
 
   readonly property var apps: DesktopEntries.applications.values ?? []
+  readonly property var toplevels: ToplevelManager.toplevels.values ?? []
   readonly property var results: launcher.buildResults()
+
+  function calcInputFor(q) {
+    const t = String(q ?? "").trim()
+    if (t === "") return ""
+    if (t.startsWith("=")) return t.slice(1).trim()
+    if (/^[0-9+\-*/().,%^!\s]+$/.test(t) && /[0-9]/.test(t) && /[+\-*/^%!()]/.test(t)) return t
+    return ""
+  }
+
+  function requestCalc() {
+    const expr = launcher.calcInputFor(launcher.query)
+    if (expr === "") {
+      calcTimer.stop()
+      launcher.calcExpr = ""
+      launcher.calcResult = ""
+      launcher.calcRunning = false
+      launcher.calcPending = false
+      return
+    }
+    launcher.calcExpr = expr
+    launcher.calcResult = ""
+    if (calcProc.running) launcher.calcPending = true
+    else calcTimer.restart()
+  }
+
+  function runCalc() {
+    const expr = launcher.calcExpr
+    if (expr === "") return
+    if (calcProc.running) {
+      launcher.calcPending = true
+      return
+    }
+    launcher.calcFor = expr
+    launcher.calcRunning = true
+    calcProc.exec(["qalc", "-t", expr])
+  }
 
   function isFocused() {
     const focused = Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? ""
@@ -26,6 +68,50 @@ PanelWindow {
 
   function buildResults() {
     const q = String(launcher.query ?? "").trim().toLowerCase()
+    if (launcher.mode === "windows") {
+      const list = (launcher.toplevels ?? []).filter(t => t && (t.title || t.appId))
+      const scored = []
+      for (const t of list) {
+        const title = String(t.title || t.appId || "")
+        const appId = String(t.appId || "")
+        const hay = (title + " " + appId).toLowerCase()
+        if (q !== "" && hay.indexOf(q) === -1) continue
+        let rank = 2
+        if (q !== "") {
+          if (title.toLowerCase().indexOf(q) === 0) rank = 0
+          else if (title.toLowerCase().indexOf(q) !== -1) rank = 1
+        }
+        scored.push({
+          type: "window",
+          id: "window:" + appId + ":" + title,
+          name: title,
+          comment: appId,
+          icon: DesktopEntries.heuristicLookup(appId)?.icon ?? appId,
+          window: t,
+          rank: rank,
+          active: !!t.activated
+        })
+      }
+      scored.sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || a.rank - b.rank || a.name.localeCompare(b.name))
+      return scored
+    }
+    if (launcher.mode === "apps") {
+      const expr = launcher.calcInputFor(launcher.query)
+      if (expr !== "" && expr === launcher.calcExpr) {
+        if (launcher.calcRunning || launcher.calcPending)
+          return [{ type: "calc", id: "calc", name: "Menghitung...", comment: expr, icon: "calculate" }]
+        if (launcher.calcResult !== "")
+          return [{
+            type: "calc",
+            id: "calc",
+            name: launcher.calcResult,
+            comment: "Salin hasil: " + expr,
+            icon: "calculate",
+            calcValue: launcher.calcResult
+          }]
+        return []
+      }
+    }
     if (launcher.mode === "clipboard") {
       const items = launcher.clipItems ?? []
       if (q === "") return items
@@ -71,6 +157,19 @@ PanelWindow {
     launcher.mode = "apps"
     launcher.query = ""
     launcher.selected = 0
+    launcher.calcExpr = ""
+    launcher.calcResult = ""
+    launcher.open = true
+    queryInput.text = ""
+    queryInput.forceActiveFocus()
+  }
+
+  function openWindows() {
+    launcher.mode = "windows"
+    launcher.query = ""
+    launcher.selected = 0
+    launcher.calcExpr = ""
+    launcher.calcResult = ""
     launcher.open = true
     queryInput.text = ""
     queryInput.forceActiveFocus()
@@ -116,7 +215,19 @@ PanelWindow {
     const item = items[Math.min(launcher.selected, items.length - 1)]
     if (launcher.mode === "clipboard") launcher.copyClip(item)
     else if (launcher.mode === "emoji") launcher.copyEmoji(item)
+    else if (launcher.mode === "windows") launcher.focusWindow(item)
+    else if (item.type === "calc") launcher.copyCalc(item)
     else launcher.runEntry(item)
+  }
+
+  function focusWindow(item) {
+    launcher.close()
+    if (item?.window) item.window.activate()
+  }
+
+  function copyCalc(item) {
+    launcher.close()
+    if (item?.calcValue) copyProc.exec(["wl-copy", String(item.calcValue)])
   }
 
   function runEntry(entry) {
@@ -150,6 +261,39 @@ PanelWindow {
       if (!launcher.isFocused()) return
       if (launcher.open && launcher.mode === "emoji") launcher.close()
       else launcher.openEmoji()
+    }
+    function onWindowsToggleRequested() {
+      if (!launcher.isFocused()) return
+      if (launcher.open && launcher.mode === "windows") launcher.close()
+      else launcher.openWindows()
+    }
+  }
+
+  Timer {
+    id: calcTimer
+    interval: 220
+    repeat: false
+    onTriggered: launcher.runCalc()
+  }
+
+  Process {
+    id: calcProc
+    stdout: StdioCollector {
+      onStreamFinished: {
+        launcher.calcRunning = false
+        const out = (text.trim().split(/\r?\n/)[0] ?? "").trim()
+        if (launcher.calcFor === launcher.calcExpr)
+          launcher.calcResult = out.toLowerCase().startsWith("error") ? "" : out
+        if (launcher.calcPending) {
+          launcher.calcPending = false
+          launcher.runCalc()
+        }
+      }
+    }
+    onExited: (exitCode, exitStatus) => {
+      if (exitCode !== 0 && launcher.calcFor === launcher.calcExpr)
+        launcher.calcResult = ""
+      launcher.calcRunning = false
     }
   }
 
@@ -297,6 +441,7 @@ PanelWindow {
             onTextChanged: {
               launcher.query = queryInput.text
               launcher.selected = 0
+              if (launcher.mode === "apps") launcher.requestCalc()
             }
             onAccepted: launcher.activateSelected()
             Keys.onUpPressed: launcher.moveSelection(-1)
@@ -309,7 +454,11 @@ PanelWindow {
             visible: queryInput.text.length === 0
             text: launcher.mode === "clipboard"
               ? "Cari clipboard..."
-              : (launcher.mode === "emoji" ? "Cari emoji..." : "Cari aplikasi...")
+              : (launcher.mode === "emoji"
+                ? "Cari emoji..."
+                : (launcher.mode === "windows"
+                  ? "Cari jendela..."
+                  : "Cari aplikasi atau =ekspresi..."))
             color: Theme.dim
             font.pixelSize: 14
           }
@@ -341,6 +490,8 @@ PanelWindow {
           required property int index
           readonly property bool isClip: launcher.mode === "clipboard"
           readonly property bool isEmoji: launcher.mode === "emoji"
+          readonly property bool isCalc: row.modelData?.type === "calc"
+          readonly property bool isWindow: row.modelData?.type === "window"
 
           width: resultList.width
           height: 44
@@ -359,8 +510,8 @@ PanelWindow {
 
               IconImage {
                 anchors.fill: parent
-                visible: !row.isClip && !row.isEmoji
-                source: (row.isClip || row.isEmoji) ? "" : Quickshell.iconPath(row.modelData.icon || row.modelData.id, "application-x-executable")
+                visible: !row.isClip && !row.isEmoji && !row.isCalc
+                source: (row.isClip || row.isEmoji || row.isCalc) ? "" : Quickshell.iconPath(row.modelData.icon || row.modelData.id, "application-x-executable")
               }
               Text {
                 anchors.centerIn: parent
@@ -368,6 +519,14 @@ PanelWindow {
                 text: "content_paste"
                 font.family: "Material Symbols Rounded"
                 font.pixelSize: 18
+                color: row.index === launcher.selected ? Theme.bg : Theme.accent
+              }
+              Text {
+                anchors.centerIn: parent
+                visible: row.isCalc
+                text: "calculate"
+                font.family: "Material Symbols Rounded"
+                font.pixelSize: 19
                 color: row.index === launcher.selected ? Theme.bg : Theme.accent
               }
               Text {
@@ -425,7 +584,9 @@ PanelWindow {
         visible: !launcher.clipLoading && !launcher.emojiLoading && launcher.results.length === 0
         text: launcher.mode === "clipboard"
           ? "Clipboard kosong"
-          : (launcher.mode === "emoji" ? "Tidak ada emoji" : "Tidak ada aplikasi")
+          : (launcher.mode === "emoji"
+            ? "Tidak ada emoji"
+            : (launcher.mode === "windows" ? "Tidak ada jendela" : "Tidak ada aplikasi"))
         color: Theme.dim
         font.pixelSize: 12
       }
@@ -443,8 +604,10 @@ PanelWindow {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 16; rightMargin: 16; bottomMargin: 10 }
         height: 16
         text: launcher.mode === "apps"
-          ? "↑↓ pilih • Enter jalankan • Esc tutup"
-          : "↑↓ pilih • Enter salin • Esc tutup"
+          ? "↑↓ pilih • Enter jalankan/salin • =ekspresi untuk hitung/konversi • Esc tutup"
+          : (launcher.mode === "windows"
+            ? "↑↓ pilih • Enter fokus • Esc tutup"
+            : "↑↓ pilih • Enter salin • Esc tutup")
         color: Theme.dim
         font.pixelSize: 10
       }
