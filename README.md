@@ -1,4 +1,4 @@
-# Quickshell Config
+# Kaledio-Shell
 
 Konfigurasi [Quickshell](https://quickshell.org) pribadi untuk Arch Linux + Hyprland (Wayland): topbar, panel kontrol serba-guna, notifikasi, launcher, lock screen, OSD, dan palet warna yang mengikuti wallpaper.
 
