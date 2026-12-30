@@ -126,12 +126,6 @@ Item {
     if (!powerListProc.running) powerListProc.running = true
   }
 
-  function powerIcon(value) {
-    if (value === "performance") return "speed"
-    if (value === "power-saver") return "energy_savings_leaf"
-    return "balance"
-  }
-
   function setPowerProfile(value) {
     if (powerSetProc.running) return
     powerSetProc.exec(["powerprofilesctl", "set", value])
@@ -345,10 +339,8 @@ Item {
             model: panel.audioSinks
             PanelChip {
               required property var modelData
-              icon: "speaker"
+              text: panel.audioName(modelData)
               active: Pipewire.defaultAudioSink?.id === modelData?.id
-              tooltip: "Output audio: " + panel.audioName(modelData)
-                + " (klik untuk memilih)"
               onClicked: panel.setSink(modelData)
             }
           }
@@ -365,10 +357,8 @@ Item {
             model: panel.audioSources
             PanelChip {
               required property var modelData
-              icon: "mic"
+              text: panel.audioName(modelData)
               active: Pipewire.defaultAudioSource?.id === modelData?.id
-              tooltip: "Input audio: " + panel.audioName(modelData)
-                + " (klik untuk memilih)"
               onClicked: panel.setSource(modelData)
             }
           }
@@ -527,10 +517,8 @@ Item {
             model: panel.powerProfiles
             PanelChip {
               required property string modelData
-              icon: panel.powerIcon(modelData)
+              text: modelData
               active: panel.currentProfile === modelData
-              tooltip: "Profil daya: " + modelData
-                + (panel.currentProfile === modelData ? " (aktif)" : "")
               onClicked: panel.setPowerProfile(modelData)
             }
           }

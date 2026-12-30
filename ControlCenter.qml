@@ -37,25 +37,25 @@ Rectangle {
   }
 
   readonly property var modes: [
-    { label: "Gelap", value: "dark", icon: "dark_mode" },
-    { label: "Terang", value: "light", icon: "light_mode" }
+    { label: "Gelap", value: "dark" },
+    { label: "Terang", value: "light" }
   ]
   readonly property var schemes: [
-    { label: "Tonal", value: "scheme-tonal-spot", icon: "palette" },
-    { label: "Vibrant", value: "scheme-vibrant", icon: "auto_awesome" },
-    { label: "Expressive", value: "scheme-expressive", icon: "brush" },
-    { label: "Fidelity", value: "scheme-fidelity", icon: "verified" },
-    { label: "Content", value: "scheme-content", icon: "invert_colors" }
+    { label: "Tonal", value: "scheme-tonal-spot" },
+    { label: "Vibrant", value: "scheme-vibrant" },
+    { label: "Expressive", value: "scheme-expressive" },
+    { label: "Fidelity", value: "scheme-fidelity" },
+    { label: "Content", value: "scheme-content" }
   ]
   readonly property var sorts: [
-    { label: "Teratas", value: "top", icon: "trending_up" },
-    { label: "Terbaru", value: "new", icon: "schedule" },
-    { label: "Acak", value: "random", icon: "shuffle" }
+    { label: "Teratas", value: "top" },
+    { label: "Terbaru", value: "new" },
+    { label: "Acak", value: "random" }
   ]
   readonly property var sources: [
-    { label: "Alpha Coders", value: "alphacoders", icon: "travel_explore" },
-    { label: "Wallhaven", value: "wallhaven", icon: "public" },
-    { label: "Lokal", value: "local", icon: "folder" }
+    { label: "Alpha Coders", value: "alphacoders" },
+    { label: "Wallhaven", value: "wallhaven" },
+    { label: "Lokal", value: "local" }
   ]
   readonly property var quickActions: [
     { label: "Terminal", tooltip: "Buka terminal (kitty)", icon: "terminal", cmd: ["kitty"] },
@@ -638,11 +638,10 @@ Rectangle {
                   Repeater {
                     model: hub.modes
 
-                    IconChip {
+                    PanelChip {
                       required property var modelData
-                      icon: modelData.icon
+                      text: modelData.label
                       active: Theme.matugenMode === modelData.value
-                      tooltip: "Mode palette: " + modelData.label
                       onClicked: hub.setMode(modelData.value)
                     }
                   }
@@ -667,11 +666,10 @@ Rectangle {
                   Repeater {
                     model: hub.schemes
 
-                    IconChip {
+                    PanelChip {
                       required property var modelData
-                      icon: modelData.icon
+                      text: modelData.label
                       active: Theme.matugenType === modelData.value
-                      tooltip: "Skema warna: " + modelData.label
                       onClicked: hub.setScheme(modelData.value)
                     }
                   }
@@ -753,11 +751,10 @@ Rectangle {
               Repeater {
                 model: hub.sources
 
-                IconChip {
+                PanelChip {
                   required property var modelData
-                  icon: modelData.icon
+                  text: modelData.label
                   active: hub.source === modelData.value
-                  tooltip: "Sumber: " + modelData.label
                   onClicked: hub.setSource(modelData.value)
                 }
               }
@@ -817,11 +814,10 @@ Rectangle {
               Repeater {
                 model: hub.sorts
 
-                IconChip {
+                PanelChip {
                   required property var modelData
-                  icon: modelData.icon
+                  text: modelData.label
                   active: hub.sort === modelData.value
-                  tooltip: "Urutan: " + modelData.label
                   onClicked: {
                     hub.sort = modelData.value
                     hub.search(queryInput.text)
