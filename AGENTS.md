@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**Kaledio-Shell** — personal Quickshell desktop shell for Arch Linux + Hyprland, loaded as the `default` Quickshell config from `~/.config/quickshell`. Provides a per-screen top bar (active window title, workspace switcher, clock, status pills, power menu, all-in-one control center), a bottom desktop clock, media/calendar popups, notifications, launcher, lock screen, and an overlay volume OSD. All QML lives flat in this directory: no build step, no package manager. The directory is its own git repository (branch `main`), nested inside the parent `~/.config` dotfiles repo, so commit changes here.
+**Kaleido-Shell** — personal Quickshell desktop shell for Arch Linux + Hyprland, loaded as the `default` Quickshell config from `~/.config/quickshell`. Provides a per-screen top bar (active window title, workspace switcher, clock, status pills, power menu, all-in-one control center), a bottom desktop clock, media/calendar popups, notifications, launcher, lock screen, and an overlay volume OSD. All QML lives flat in this directory: no build step, no package manager. The directory is its own git repository (branch `main`), nested inside the parent `~/.config` dotfiles repo, so commit changes here.
 
 ## Architecture & Data Flow
 
