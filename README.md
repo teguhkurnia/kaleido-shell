@@ -8,12 +8,13 @@ Konfigurasi [Quickshell](https://quickshell.org) pribadi untuk Arch Linux + Hypr
 
 - **Topbar (per layar)** — tombol pusat kontrol (`auto_awesome`), judul jendela aktif, 10 pill workspace dengan ikon aplikasi (klik untuk fokus), pill jam (klik membuka kalender), pill status, dan tombol daya.
 - **Pill status** — kecepatan internet, media, CPU/RAM (klik membuka btop), volume & mikrofon (mute/scroll, klik kanan pavucontrol), kecerahan (scroll), indikator LAN, dan baterai.
+- **System tray** — ikon StatusNotifierItem (Discord, Steam, Warp, udiskie, dll.) di kanan bar: klik kiri aktivasi, klik tengah aksi sekunder, scroll diteruskan ke aplikasi, klik kanan membuka menu konteks kustom (mendukung checkbox/radio dan submenu inline); `Esc` atau klik di luar menutup menu.
 - **Popup media** — klik pill media membuka kartu di bawah pill: artwork, judul/artis/album, progress bar (klik untuk seek bila didukung), kontrol sebelumnya/putar-jeda/berikutnya.
 - **Kalender** — klik pill jam membuka kalender bulanan (nama bulan Indonesia, hari ini di-highlight, navigasi bulan dengan tombol atau panah kiri/kanan, `Esc`/klik luar menutup).
 - **Pusat Kontrol** — modal kiri selebar 30% layar dengan dua tab:
   - `Utama`: riwayat notifikasi (terbaru di atas), Do Not Disturb, bersihkan; kontrol palet (Gelap/Terang, skema matugen, ikuti wallpaper); aksi cepat (Terminal, Mixer, Kunci).
   - `Wallpaper`: pemilih wallpaper online dengan sumber **Alpha Coders** (butuh API key) atau **Wallhaven** (tanpa key), pencarian, urutan Teratas/Terbaru/Acak, cache hasil 10 menit, dan pemasangan langsung via `awww img`.
-- **Palet otomatis** — warna diambil dari wallpaper lewat `awww query --json` + `matugen` (2 detik, dideduplikasi), lalu `bg`/`card`/`fg`/`dim` di-tint dengan warna sumber wallpaper; bisa diubah ke mode terang atau skema lain dari Pusat Kontrol.
+- **Palet otomatis & tema aplikasi** — warna diambil dari wallpaper lewat `awww query --json` + `matugen` (2 detik, dideduplikasi), lalu `bg`/`card`/`fg`/`dim` di-tint dengan warna sumber wallpaper; bisa diubah ke mode terang atau skema lain dari Pusat Kontrol. Matugen juga menulis tema **kitty**, **btop**, dan **rofi** lewat template di `~/.config/matugen/config.toml` (warna mengikuti mode terang/gelap).
 - **Notifikasi** — server notifikasi Quickshell (`org.freedesktop.Notifications`) menggantikan swaync/dunst: popup kanan atas, riwayat, DND, tombol aksi, timeout critical/normal/low.
 - **Launcher & picker** — aplikasi (`DesktopEntries`), clipboard (`cliphist`), dan emoji (data gemoji/oh-my-zsh) dalam satu overlay pencarian dengan keyboard.
 - **Pusat daya** — modal konfirmasi untuk Kunci, Logout, Tidur, Restart, Matikan.
@@ -80,6 +81,7 @@ qs ipc call notif clear
    (`-n` mencegah instance ganda bila Quickshell sudah berjalan.)
 4. Pastikan tidak ada daemon notifikasi lain yang berjalan (swaync/dunst) karena Quickshell mengambil alih `org.freedesktop.Notifications`.
 5. Untuk picker clipboard, jalankan `wl-paste --watch cliphist store` (biasanya di autostart Hyprland).
+6. Sinkronisasi tema **kitty**, **btop**, dan **rofi** memakai template matugen: `~/.config/matugen/config.toml` merujuk `~/.config/matugen/templates/{kitty.conf,btop.theme,rofi.rasi}` dan menulis `~/.config/kitty/themes/kaleido.conf`, `~/.config/btop/themes/kaleido.theme`, serta `~/.config/rofi/theme.rasi` setiap palet berubah. Jangan edit file hasil generate; pastikan `~/.config/kitty/kitty.conf` memuat `include ./themes/kaleido.conf` dan `~/.config/btop/btop.conf` memakai `color_theme = "/home/teguh/.config/btop/themes/kaleido.theme"`.
 
 ### API key Alpha Coders
 
@@ -101,7 +103,8 @@ Tanpa key, pilih chip sumber **Wallhaven** di tab `Wallpaper` (tidak memerlukan 
 | `Notifier.qml` | Singleton: `NotificationServer`, riwayat, popup, DND, IPC `notif` |
 | `Ipc.qml` | Singleton: target IPC `ui` (`launcher`, `clipboard`, `emoji`, `power`, `lock`) |
 | `Bar.qml` | Topbar: layout, sudut cekung, tombol pusat kontrol, judul, workspace, jam, status |
-| `StatusArea.qml` | Pill status, polling `/proc` & brightness, volume/mic, LAN, baterai |
+| `StatusArea.qml` | Pill status, polling `/proc` & brightness, volume/mic, LAN, baterai; memuat `Tray` |
+| `Tray.qml`, `TrayMenu.qml`, `TrayMenuItem.qml` | Ikon system tray (SNI) + popup menu kustom (submenu inline, checkbox/radio, `Esc`/klik luar) |
 | `ControlCenter.qml` | Tombol `auto_awesome` + modal Pusat Kontrol (notifikasi, palet, wallpaper online) |
 | `Launcher.qml` | Overlay launcher aplikasi / clipboard / emoji |
 | `ClockPill.qml` | Pill jam + popup kalender |

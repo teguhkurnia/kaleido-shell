@@ -10,6 +10,7 @@ Singleton {
   readonly property bool luaConfig: true
 
   // Sinkronisasi warna otomatis dari wallpaper (awww + matugen)
+  // matugen juga menulis tema kitty/btop/rofi lewat ~/.config/matugen/config.toml
   property bool autoWallpaperPalette: true
   property string matugenMode: "dark"
   property string matugenType: "scheme-tonal-spot"
@@ -110,8 +111,7 @@ Singleton {
           "-j", "hex",
           "-m", theme.matugenMode,
           "-t", theme.matugenType,
-          "--source-color-index", "0",
-          "--dry-run"
+          "--source-color-index", "0"
         ])
       } else if (displaying.color) {
         const raw = String(displaying.color).replace(/^#/, "").slice(0, 6)
@@ -125,8 +125,7 @@ Singleton {
           "-j", "hex",
           "-m", theme.matugenMode,
           "-t", theme.matugenType,
-          "--source-color-index", "0",
-          "--dry-run"
+          "--source-color-index", "0"
         ])
       }
     } catch (e) {

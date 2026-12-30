@@ -148,6 +148,11 @@ Row {
 
   PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
 
+  // Ikon system tray
+  Tray {
+    anchors.verticalCenter: parent.verticalCenter
+  }
+
   // Pill kecepatan internet (di kiri media, disembunyikan saat compact)
   Pill {
     visible: !status.compact
