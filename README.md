@@ -20,6 +20,7 @@ Konfigurasi [Quickshell](https://quickshell.org) pribadi untuk Arch Linux + Hypr
 - **Launcher & picker** — aplikasi (`DesktopEntries`), clipboard (`cliphist`), emoji (data gemoji/oh-my-zsh), **kalkulator/konversi** (`=` atau ekspresi matematika via `qalc`), dan **window switcher** (`SUPER + Tab`) dalam satu overlay pencarian dengan keyboard.
 - **Pusat daya** — modal konfirmasi untuk Kunci, Logout, Tidur, Restart, Matikan.
 - **Kunci layar** — `WlSessionLock` (ext-session-lock-v1) + PAM (`/etc/pam.d/login`), wallpaper + jam + input sandi dengan spinner, menggantikan hyprlock.
+- **Login boot (opsional, greetd)** — `Greeter.qml` adalah greeter Quickshell berbasis `Quickshell.Services.Greetd` (dijalankan greetd di dalam `cage`, bukan SDDM); tampil sebelum sesi Hyprland dimulai. Pemasangan lewat wizard `~/.local/bin/setup-kaleido-greetd.sh` (butuh sudo).
 - **Volume OSD** dan **Desktop clock** di sudut kanan atas.
 
 ## Keybinding (Hyprland)
@@ -58,6 +59,7 @@ qs ipc call notif clear
 - **Runtime**: Quickshell 0.3.2+, Qt 6 QML, Hyprland pada Wayland, `lua` config Hyprland (`hl.dsp.focus` dipakai untuk pill workspace).
 - **Alat eksternal**: `awww` (+ `awww-daemon`), `matugen`, `curl`, `cliphist` + `wl-copy`/`wl-paste`, `brightnessctl`, `kitty`, `btop`, `pavucontrol`, `hypridle`, `notify-send` (libnotify), `jq`; opsional sesuai dukungan perangkat: `qalc` (kalkulator/konversi), `sensors` (suhu), `powerprofilesctl` (profil daya), `wl-copy` (salin hasil). Wi-Fi/Bluetooth/baterai otomatis disembunyikan bila tidak ada perangkat/adapter.
 - **Font**: `Material Symbols Rounded` dan font emoji (Noto Color Emoji).
+- **Greeter boot (opsional)**: `greetd` + `cage`; sesi Hyprland dijalankan via `uwsm start -e -D Hyprland hyprland.desktop`.
 - **Lainnya**: layanan PAM `/etc/pam.d/login`; data emoji dari `/usr/share/oh-my-zsh/plugins/emoji/gemoji_db.json` (fallback CSV rofimoji).
 
 ## Pemasangan
@@ -86,6 +88,12 @@ qs ipc call notif clear
 5. Untuk picker clipboard, jalankan `wl-paste --watch cliphist store` (biasanya di autostart Hyprland).
 6. Sinkronisasi tema **kitty**, **btop**, **rofi**, **Hyprland**, dan **starship** memakai template matugen: `~/.config/matugen/config.toml` merujuk `~/.config/matugen/templates/{kitty.conf,btop.theme,rofi.rasi,hypr-colors.lua,starship.toml}` dan menulis `~/.config/kitty/themes/kaleido.conf`, `~/.config/btop/themes/kaleido.theme`, `~/.config/rofi/theme.rasi`, `~/.config/hypr/default/kaleido-colors.lua`, serta `~/.config/starship.toml` setiap palet berubah; `~/.config/hypr/hyprland.lua` harus memuat `require("default/kaleido-colors")` setelah `appearance`. Jangan edit file hasil generate; pastikan `~/.config/kitty/kitty.conf` memuat `include ./themes/kaleido.conf` dan `~/.config/btop/btop.conf` memakai `color_theme = "/home/teguh/.config/btop/themes/kaleido.theme"`. Binding `SUPER + Tab` untuk window switcher ditambahkan di `~/.config/hypr/default/keybindings.lua`.
 7. State persisten (riwayat notifikasi + mute per aplikasi + DND otomatis, favorit wallpaper lokal) disimpan di `~/.local/state/quickshell/{notifier-state.json,wallpaper-favorites.json}` dan dibuat otomatis saat dipakai.
+8. Untuk memakai **greetd + greeter Quickshell** sebagai layar login boot (menggantikan SDDM), jalankan di terminal:
+   ```bash
+   ~/.local/bin/setup-kaleido-greetd.sh
+   ```
+   Wizard memasang `greetd` + `cage`, menyalin `Greeter.qml` ke `/usr/local/share/kaleido-greeter/shell.qml`, menulis `/etc/greetd/config.toml`, lalu menukar `display-manager.service` dari SDDM ke greetd. Sesi yang sedang berjalan tidak dihentikan; reboot manual setelah selesai.
+   Rollback bila login greetd bermasalah (dari TTY `Ctrl+Alt+F2`): `sudo systemctl disable greetd.service`, `sudo systemctl enable sddm.service`, lalu `sudo reboot`.
 
 ### API key Alpha Coders
 
@@ -120,6 +128,7 @@ Tanpa key, pilih chip sumber **Wallhaven** di tab `Wallpaper` (tidak memerlukan 
 | `MediaPill.qml` | Pill media + popup artwork & kontrol MPRIS |
 | `PowerButton.qml` | Modal pusat daya |
 | `Lock.qml` | Kunci layar (ext-session-lock + PAM) |
+| `Greeter.qml` | Greeter login boot greetd (`FloatingWindow` + `Quickshell.Services.Greetd`); dijalankan di dalam cage, tidak di-instantiate oleh `shell.qml` |
 | `NotificationPopups.qml`, `NotificationCard.qml` | Popup notifikasi dan kartunya |
 | `VolumeOsd.qml`, `DesktopClock.qml` | OSD volume dan jam desktop |
 | `Workspaces.qml`, `Pill.qml`, `BarIcon.qml`, `BarLabel.qml` | Pill workspace dan komponen kecil bar |
