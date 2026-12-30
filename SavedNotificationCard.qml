@@ -103,6 +103,7 @@ Rectangle {
       }
 
       Rectangle {
+        id: closeBtn
         width: 22; height: 22; radius: 11
         color: closeMouse.containsMouse ? Theme.dim : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.45)
 
@@ -120,6 +121,12 @@ Rectangle {
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
           onClicked: Notifier.removeSaved(card.record)
+        }
+
+        HoverTip {
+          anchorItem: closeBtn
+          visible: closeMouse.containsMouse
+          text: "Hapus dari riwayat"
         }
       }
     }

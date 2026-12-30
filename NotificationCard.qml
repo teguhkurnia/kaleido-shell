@@ -118,6 +118,7 @@ Rectangle {
       }
 
       Rectangle {
+        id: muteBtn
         width: 22; height: 22; radius: 11
         color: muteMouse.containsMouse ? Theme.dim : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.45)
 
@@ -138,9 +139,18 @@ Rectangle {
           cursorShape: Qt.PointingHandCursor
           onClicked: Notifier.toggleAppMute(card.notification?.appName)
         }
+
+        HoverTip {
+          anchorItem: muteBtn
+          visible: muteMouse.containsMouse
+          text: Notifier.isAppMuted(card.notification?.appName)
+            ? "Aktifkan notifikasi aplikasi ini"
+            : "Bisukan notifikasi aplikasi ini"
+        }
       }
 
       Rectangle {
+        id: closeBtn
         width: 22; height: 22; radius: 11
         color: closeMouse.containsMouse ? Theme.dim : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.45)
 
@@ -158,6 +168,12 @@ Rectangle {
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
           onClicked: Notifier.dismiss(card.notification)
+        }
+
+        HoverTip {
+          anchorItem: closeBtn
+          visible: closeMouse.containsMouse
+          text: "Tutup notifikasi"
         }
       }
     }

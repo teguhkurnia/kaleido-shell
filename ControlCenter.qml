@@ -37,30 +37,30 @@ Rectangle {
   }
 
   readonly property var modes: [
-    { label: "Gelap", value: "dark" },
-    { label: "Terang", value: "light" }
+    { label: "Gelap", value: "dark", icon: "dark_mode" },
+    { label: "Terang", value: "light", icon: "light_mode" }
   ]
   readonly property var schemes: [
-    { label: "Tonal", value: "scheme-tonal-spot" },
-    { label: "Vibrant", value: "scheme-vibrant" },
-    { label: "Expressive", value: "scheme-expressive" },
-    { label: "Fidelity", value: "scheme-fidelity" },
-    { label: "Content", value: "scheme-content" }
+    { label: "Tonal", value: "scheme-tonal-spot", icon: "palette" },
+    { label: "Vibrant", value: "scheme-vibrant", icon: "auto_awesome" },
+    { label: "Expressive", value: "scheme-expressive", icon: "brush" },
+    { label: "Fidelity", value: "scheme-fidelity", icon: "verified" },
+    { label: "Content", value: "scheme-content", icon: "invert_colors" }
   ]
   readonly property var sorts: [
-    { label: "Teratas", value: "top" },
-    { label: "Terbaru", value: "new" },
-    { label: "Acak", value: "random" }
+    { label: "Teratas", value: "top", icon: "trending_up" },
+    { label: "Terbaru", value: "new", icon: "schedule" },
+    { label: "Acak", value: "random", icon: "shuffle" }
   ]
   readonly property var sources: [
-    { label: "Alpha Coders", value: "alphacoders" },
-    { label: "Wallhaven", value: "wallhaven" },
-    { label: "Lokal", value: "local" }
+    { label: "Alpha Coders", value: "alphacoders", icon: "travel_explore" },
+    { label: "Wallhaven", value: "wallhaven", icon: "public" },
+    { label: "Lokal", value: "local", icon: "folder" }
   ]
   readonly property var quickActions: [
-    { label: "Terminal", icon: "terminal", cmd: ["kitty"] },
-    { label: "Mixer", icon: "tune", cmd: ["pavucontrol"] },
-    { label: "Kunci", icon: "lock", cmd: ["qs", "ipc", "call", "ui", "lock"] }
+    { label: "Terminal", tooltip: "Buka terminal (kitty)", icon: "terminal", cmd: ["kitty"] },
+    { label: "Mixer", tooltip: "Buka mixer audio (pavucontrol)", icon: "tune", cmd: ["pavucontrol"] },
+    { label: "Kunci", tooltip: "Kunci layar", icon: "lock", cmd: ["qs", "ipc", "call", "ui", "lock"] }
   ]
   readonly property string statusText: hub.loading
     ? "Memuat wallpaper..."
@@ -471,112 +471,47 @@ Rectangle {
           font.pixelSize: 10
         }
 
-        Rectangle {
+        IconChip {
           anchors { top: parent.top; right: parent.right; topMargin: 16; rightMargin: 16 }
-          width: 28; height: 28; radius: 14
-          color: closeMouse.containsMouse ? Theme.accent : Theme.card
-
-          Text {
-            anchors.centerIn: parent
-            text: "close"
-            font.family: "Material Symbols Rounded"
-            font.pixelSize: 16
-            color: closeMouse.containsMouse ? Theme.bg : Theme.accent
-          }
-
-          MouseArea {
-            id: closeMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: hub.closeModal()
-          }
+          icon: "close"
+          tooltip: "Tutup Pusat Kontrol"
+          buttonSize: 28
+          onClicked: hub.closeModal()
         }
 
-        // Tab: Utama (notifikasi) dan Wallpaper
+        // Tab: ikon + tooltip
         Row {
           id: tabRow
           anchors { top: headerHint.bottom; left: parent.left; topMargin: 12; leftMargin: 18 }
           spacing: 6
 
-          Rectangle {
-            width: tabHomeLabel.implicitWidth + 24
-            height: 28
-            radius: 14
-            color: hub.tab === "utama"
-              ? Theme.accent
-              : (tabHomeMouse.containsMouse ? Theme.dim : Theme.card)
-
-            Text {
-              id: tabHomeLabel
-              anchors.centerIn: parent
-              text: Notifier.tracked.length > 0 ? "Utama (" + Notifier.tracked.length + ")" : "Utama"
-              font.pixelSize: 12
-              color: hub.tab === "utama" ? Theme.bg : Theme.fg
-            }
-
-            MouseArea {
-              id: tabHomeMouse
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onClicked: hub.tab = "utama"
-            }
+          IconChip {
+            icon: "notifications"
+            buttonSize: 28
+            active: hub.tab === "utama"
+            tooltip: "Utama — riwayat notifikasi, palet & aksi cepat"
+              + (Notifier.tracked.length > 0 ? " (" + Notifier.tracked.length + ")" : "")
+            onClicked: hub.tab = "utama"
           }
 
-          Rectangle {
-            width: tabWallLabel.implicitWidth + 24
-            height: 28
-            radius: 14
-            color: hub.tab === "wallpaper"
-              ? Theme.accent
-              : (tabWallMouse.containsMouse ? Theme.dim : Theme.card)
-
-            Text {
-              id: tabWallLabel
-              anchors.centerIn: parent
-              text: "Wallpaper"
-              font.pixelSize: 12
-              color: hub.tab === "wallpaper" ? Theme.bg : Theme.fg
-            }
-
-            MouseArea {
-              id: tabWallMouse
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onClicked: hub.openWallpaperTab()
-            }
+          IconChip {
+            icon: "wallpaper"
+            buttonSize: 28
+            active: hub.tab === "wallpaper"
+            tooltip: "Wallpaper — online, lokal, favorit & slideshow"
+            onClicked: hub.openWallpaperTab()
           }
 
-          Rectangle {
-            width: tabSystemLabel.implicitWidth + 24
-            height: 28
-            radius: 14
-            color: hub.tab === "sistem"
-              ? Theme.accent
-              : (tabSystemMouse.containsMouse ? Theme.dim : Theme.card)
-
-            Text {
-              id: tabSystemLabel
-              anchors.centerIn: parent
-              text: "Sistem"
-              font.pixelSize: 12
-              color: hub.tab === "sistem" ? Theme.bg : Theme.fg
-            }
-
-            MouseArea {
-              id: tabSystemMouse
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onClicked: {
-                hub.notice = ""
-                hub.tab = "sistem"
-              }
+          IconChip {
+            icon: "monitor_heart"
+            buttonSize: 28
+            active: hub.tab === "sistem"
+            tooltip: "Sistem — audio, jaringan, profil daya & ringkasan"
+            onClicked: {
+              hub.notice = ""
+              hub.tab = "sistem"
             }
           }
-
         }
 
         Item {
@@ -606,71 +541,37 @@ Rectangle {
               anchors { top: notifTitle.bottom; left: parent.left; right: parent.right; topMargin: 8 }
               spacing: 6
 
-              Rectangle {
-                width: dndLabel.implicitWidth + 20
-                height: 26
-                radius: 13
-                color: Notifier.dnd
-                  ? Theme.accent
-                  : (dndMouse.containsMouse ? Theme.dim : Theme.card)
-
-                Text {
-                  id: dndLabel
-                  anchors.centerIn: parent
-                  text: Notifier.dnd ? "Do Not Disturb: Ya" : "Do Not Disturb: Tidak"
-                  font.pixelSize: 11
-                  color: Notifier.dnd ? Theme.bg : Theme.fg
-                }
-
-                MouseArea {
-                  id: dndMouse
-                  anchors.fill: parent
-                  hoverEnabled: true
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: Notifier.toggleDnd()
-                }
+              IconChip {
+                icon: Notifier.dnd ? "notifications_off" : "notifications_active"
+                active: Notifier.dnd
+                tooltip: "Do Not Disturb: " + (Notifier.dnd ? "Ya (klik untuk matikan)" : "Tidak (klik untuk aktifkan)")
+                onClicked: Notifier.toggleDnd()
               }
 
-              Rectangle {
-                width: clearLabel.implicitWidth + 20
-                height: 26
-                radius: 13
-                color: clearMouse.containsMouse ? Theme.dim : Theme.card
-
-                Text {
-                  id: clearLabel
-                  anchors.centerIn: parent
-                  text: "Bersihkan"
-                  font.pixelSize: 11
-                  color: Theme.fg
-                }
-
-                MouseArea {
-                  id: clearMouse
-                  anchors.fill: parent
-                  hoverEnabled: true
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: Notifier.clearAll()
-                }
+              IconChip {
+                icon: "delete_sweep"
+                tooltip: "Bersihkan semua notifikasi"
+                onClicked: Notifier.clearAll()
               }
 
-              PanelChip {
-                text: Notifier.dndSchedule ? "DND otomatis (22–07): Ya" : "DND otomatis (22–07): Tidak"
+              IconChip {
+                icon: "schedule"
                 active: Notifier.dndSchedule
+                tooltip: "DND otomatis 22:00–07:00: " + (Notifier.dndSchedule ? "Ya" : "Tidak")
                 onClicked: Notifier.setDndSchedule(!Notifier.dndSchedule)
               }
 
               Repeater {
                 model: Notifier.mutedApps
-                PanelChip {
+                IconChip {
                   required property string modelData
-                  text: "Bisu: " + modelData
+                  icon: "notifications_off"
                   active: true
+                  tooltip: "Aplikasi dibisukan: " + modelData + " (klik untuk unmute)"
                   onClicked: Notifier.toggleAppMute(modelData)
                 }
               }
             }
-
             // Riwayat notifikasi (terbaru di atas)
             Flickable {
               id: notifFlick
@@ -737,62 +638,24 @@ Rectangle {
                   Repeater {
                     model: hub.modes
 
-                    Rectangle {
-                      id: modeChip
+                    IconChip {
                       required property var modelData
-                      width: modeLabel.implicitWidth + 20
-                      height: 26
-                      radius: 13
-                      color: Theme.matugenMode === modeChip.modelData.value
-                        ? Theme.accent
-                        : (modeMouse.containsMouse ? Theme.dim : Theme.card)
-
-                      Text {
-                        id: modeLabel
-                        anchors.centerIn: parent
-                        text: modeChip.modelData.label
-                        font.pixelSize: 11
-                        color: Theme.matugenMode === modeChip.modelData.value ? Theme.bg : Theme.fg
-                      }
-
-                      MouseArea {
-                        id: modeMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: hub.setMode(modeChip.modelData.value)
-                      }
+                      icon: modelData.icon
+                      active: Theme.matugenMode === modelData.value
+                      tooltip: "Mode palette: " + modelData.label
+                      onClicked: hub.setMode(modelData.value)
                     }
                   }
-
-                  Rectangle {
-                    width: autoLabel.implicitWidth + 20
-                    height: 26
-                    radius: 13
-                    color: Theme.autoWallpaperPalette
-                      ? Theme.accent
-                      : (autoMouse.containsMouse ? Theme.dim : Theme.card)
-
-                    Text {
-                      id: autoLabel
-                      anchors.centerIn: parent
-                      text: Theme.autoWallpaperPalette ? "Ikuti wallpaper: Ya" : "Ikuti wallpaper: Tidak"
-                      font.pixelSize: 11
-                      color: Theme.autoWallpaperPalette ? Theme.bg : Theme.fg
-                    }
-
-                    MouseArea {
-                      id: autoMouse
-                      anchors.fill: parent
-                      hoverEnabled: true
-                      cursorShape: Qt.PointingHandCursor
-                      onClicked: hub.toggleAuto()
-                    }
+                  IconChip {
+                    icon: "wallpaper"
+                    active: Theme.autoWallpaperPalette
+                    tooltip: "Ikuti warna wallpaper: " + (Theme.autoWallpaperPalette ? "Ya" : "Tidak")
+                    onClicked: hub.toggleAuto()
                   }
-
-                  PanelChip {
-                    text: Theme.autoThemeSchedule ? "Jadwal tema: Ya" : "Jadwal tema: Tidak"
+                  IconChip {
+                    icon: "schedule"
                     active: Theme.autoThemeSchedule
+                    tooltip: "Jadwal tema otomatis (06–18 terang): " + (Theme.autoThemeSchedule ? "Ya" : "Tidak")
                     onClicked: hub.toggleThemeSchedule()
                   }
                 }
@@ -804,31 +667,12 @@ Rectangle {
                   Repeater {
                     model: hub.schemes
 
-                    Rectangle {
-                      id: schemeChip
+                    IconChip {
                       required property var modelData
-                      width: schemeLabel.implicitWidth + 20
-                      height: 26
-                      radius: 13
-                      color: Theme.matugenType === schemeChip.modelData.value
-                        ? Theme.accent
-                        : (schemeMouse.containsMouse ? Theme.dim : Theme.card)
-
-                      Text {
-                        id: schemeLabel
-                        anchors.centerIn: parent
-                        text: schemeChip.modelData.label
-                        font.pixelSize: 11
-                        color: Theme.matugenType === schemeChip.modelData.value ? Theme.bg : Theme.fg
-                      }
-
-                      MouseArea {
-                        id: schemeMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: hub.setScheme(schemeChip.modelData.value)
-                      }
+                      icon: modelData.icon
+                      active: Theme.matugenType === modelData.value
+                      tooltip: "Skema warna: " + modelData.label
+                      onClicked: hub.setScheme(modelData.value)
                     }
                   }
                 }
@@ -853,38 +697,12 @@ Rectangle {
                   Repeater {
                     model: hub.quickActions
 
-                    Rectangle {
-                      id: quickTile
+                    IconChip {
                       required property var modelData
-                      width: 84; height: 54; radius: 12
-                      color: quickMouse.containsMouse ? Theme.accent : Theme.card
-
-                      Column {
-                        anchors.centerIn: parent
-                        spacing: 4
-
-                        Text {
-                          anchors.horizontalCenter: parent.horizontalCenter
-                          text: quickTile.modelData.icon
-                          font.family: "Material Symbols Rounded"
-                          font.pixelSize: 20
-                          color: quickMouse.containsMouse ? Theme.bg : Theme.accent
-                        }
-                        Text {
-                          anchors.horizontalCenter: parent.horizontalCenter
-                          text: quickTile.modelData.label
-                          font.pixelSize: 11
-                          color: quickMouse.containsMouse ? Theme.bg : Theme.fg
-                        }
-                      }
-
-                      MouseArea {
-                        id: quickMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: hub.runQuick(quickTile.modelData.cmd)
-                      }
+                      icon: modelData.icon
+                      tooltip: modelData.tooltip
+                      buttonSize: 42
+                      onClicked: hub.runQuick(modelData.cmd)
                     }
                   }
                 }
@@ -903,36 +721,21 @@ Rectangle {
             visible: hub.tab === "wallpaper"
             anchors.fill: parent
 
-            Rectangle {
+            IconChip {
               id: refreshBtn
               anchors { top: parent.top; right: parent.right }
-              width: 28; height: 28; radius: 14
-              color: refreshMouse.containsMouse ? Theme.accent : Theme.card
-
-              Text {
-                anchors.centerIn: parent
-                text: "refresh"
-                font.family: "Material Symbols Rounded"
-                font.pixelSize: 16
-                color: refreshMouse.containsMouse ? Theme.bg : Theme.accent
-              }
-
-              MouseArea {
-                id: refreshMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                  if (hub.source === "local") {
-                    LocalWallpapers.scan()
-                    hub.buildLocalResults(queryInput.text)
-                  } else {
-                    hub.search(queryInput.text, true)
-                  }
+              icon: "refresh"
+              buttonSize: 28
+              tooltip: "Muat ulang daftar wallpaper"
+              onClicked: {
+                if (hub.source === "local") {
+                  LocalWallpapers.scan()
+                  hub.buildLocalResults(queryInput.text)
+                } else {
+                  hub.search(queryInput.text, true)
                 }
               }
             }
-
             Text {
               id: wallpaperTitle
               anchors { left: parent.left; verticalCenter: refreshBtn.verticalCenter }
@@ -950,31 +753,12 @@ Rectangle {
               Repeater {
                 model: hub.sources
 
-                Rectangle {
-                  id: sourceChip
+                IconChip {
                   required property var modelData
-                  width: sourceLabel.implicitWidth + 20
-                  height: 26
-                  radius: 13
-                  color: hub.source === sourceChip.modelData.value
-                    ? Theme.accent
-                    : (sourceMouse.containsMouse ? Theme.dim : Theme.card)
-
-                  Text {
-                    id: sourceLabel
-                    anchors.centerIn: parent
-                    text: sourceChip.modelData.label
-                    font.pixelSize: 11
-                    color: hub.source === sourceChip.modelData.value ? Theme.bg : Theme.fg
-                  }
-
-                  MouseArea {
-                    id: sourceMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: hub.setSource(sourceChip.modelData.value)
-                  }
+                  icon: modelData.icon
+                  active: hub.source === modelData.value
+                  tooltip: "Sumber: " + modelData.label
+                  onClicked: hub.setSource(modelData.value)
                 }
               }
             }
@@ -1017,25 +801,11 @@ Rectangle {
                 }
               }
 
-              Rectangle {
-                width: 34; height: 34; radius: 17
-                color: searchMouse.containsMouse ? Theme.accent : Theme.card
-
-                Text {
-                  anchors.centerIn: parent
-                  text: "search"
-                  font.family: "Material Symbols Rounded"
-                  font.pixelSize: 18
-                  color: searchMouse.containsMouse ? Theme.bg : Theme.accent
-                }
-
-                MouseArea {
-                  id: searchMouse
-                  anchors.fill: parent
-                  hoverEnabled: true
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: hub.search(queryInput.text)
-                }
+              IconChip {
+                icon: "search"
+                buttonSize: 34
+                tooltip: "Cari wallpaper"
+                onClicked: hub.search(queryInput.text)
               }
             }
 
@@ -1047,33 +817,14 @@ Rectangle {
               Repeater {
                 model: hub.sorts
 
-                Rectangle {
-                  id: sortChip
+                IconChip {
                   required property var modelData
-                  width: sortLabel.implicitWidth + 20
-                  height: 26
-                  radius: 13
-                  color: hub.sort === sortChip.modelData.value
-                    ? Theme.accent
-                    : (sortMouse.containsMouse ? Theme.dim : Theme.card)
-
-                  Text {
-                    id: sortLabel
-                    anchors.centerIn: parent
-                    text: sortChip.modelData.label
-                    font.pixelSize: 11
-                    color: hub.sort === sortChip.modelData.value ? Theme.bg : Theme.fg
-                  }
-
-                  MouseArea {
-                    id: sortMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                      hub.sort = sortChip.modelData.value
-                      hub.search(queryInput.text)
-                    }
+                  icon: modelData.icon
+                  active: hub.sort === modelData.value
+                  tooltip: "Urutan: " + modelData.label
+                  onClicked: {
+                    hub.sort = modelData.value
+                    hub.search(queryInput.text)
                   }
                 }
               }
@@ -1084,14 +835,16 @@ Rectangle {
               anchors { top: sortFlow.bottom; left: parent.left; right: parent.right; topMargin: 8 }
               spacing: 6
 
-              PanelChip {
-                text: LocalWallpapers.slideshowEnabled ? "Slideshow: Ya" : "Slideshow: Tidak"
+              IconChip {
+                icon: "slideshow"
                 active: LocalWallpapers.slideshowEnabled
+                tooltip: "Slideshow wallpaper lokal: " + (LocalWallpapers.slideshowEnabled ? "Ya" : "Tidak")
                 onClicked: LocalWallpapers.slideshowEnabled = !LocalWallpapers.slideshowEnabled
               }
 
-              PanelChip {
-                text: "Interval: " + LocalWallpapers.slideshowMinutes + "m"
+              IconChip {
+                icon: "timer"
+                tooltip: "Interval slideshow: " + LocalWallpapers.slideshowMinutes + " menit (klik untuk ganti)"
                 onClicked: {
                   const opts = [5, 15, 60]
                   const i = opts.indexOf(LocalWallpapers.slideshowMinutes)
@@ -1186,26 +939,15 @@ Rectangle {
                 }
 
                 // Favorit khusus wallpaper lokal
-                Rectangle {
+                IconChip {
                   visible: tile.modelData.source === "local"
                   anchors { top: parent.top; right: parent.right; topMargin: 10; rightMargin: 10 }
-                  width: 24; height: 24; radius: 12
-                  color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.75)
-
-                  Text {
-                    anchors.centerIn: parent
-                    readonly property bool fav: (LocalWallpapers.favorites ?? []).indexOf(tile.modelData.path) !== -1
-                    text: fav ? "favorite" : "favorite_border"
-                    font.family: "Material Symbols Rounded"
-                    font.pixelSize: 15
-                    color: fav ? Theme.accent : Theme.fg
-                  }
-
-                  MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: LocalWallpapers.toggleFavorite(tile.modelData.path)
-                  }
+                  readonly property bool fav: (LocalWallpapers.favorites ?? []).indexOf(tile.modelData.path) !== -1
+                  icon: fav ? "favorite" : "favorite_border"
+                  tooltip: fav ? "Hapus dari favorit" : "Tambah ke favorit"
+                  active: fav
+                  buttonSize: 24
+                  onClicked: LocalWallpapers.toggleFavorite(tile.modelData.path)
                 }
               }
             }

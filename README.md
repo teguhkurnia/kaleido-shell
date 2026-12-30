@@ -11,7 +11,7 @@ Konfigurasi [Quickshell](https://quickshell.org) pribadi untuk Arch Linux + Hypr
 - **System tray** — ikon StatusNotifierItem (Discord, Steam, Warp, udiskie, dll.) di kanan bar monitor utama (disembunyikan di monitor sekunder): hover menampilkan tooltip (judul/deskripsi SNI), klik kiri aktivasi, klik tengah aksi sekunder, scroll diteruskan ke aplikasi, klik kanan membuka menu konteks kustom (checkbox/radio, submenu inline dengan chevron beranimasi saat buka/tutup); `Esc` atau klik di luar menutup menu.
 - **Popup media** — klik pill media membuka kartu di bawah pill: artwork, judul/artis/album, progress bar (klik untuk seek bila didukung), kontrol sebelumnya/putar-jeda/berikutnya.
 - **Kalender** — klik pill jam membuka kalender bulanan (nama bulan Indonesia, hari ini di-highlight, navigasi bulan dengan tombol atau panah kiri/kanan, `Esc`/klik luar menutup).
-- **Pusat Kontrol** — modal kiri selebar 30% layar dengan tiga tab:
+- **Pusat Kontrol** — modal kiri selebar 30% layar dengan tiga tab (tombol tab berupa ikon + tooltip); kontrol memprioritaskan tombol ikon dengan tooltip saat hover:
   - `Utama`: riwayat notifikasi (terbaru di atas; riwayat tersimpan tetap muncul setelah restart), Do Not Disturb, DND otomatis 22:00–07:00, mute per aplikasi, bersihkan; kontrol palet (Gelap/Terang, skema matugen, ikuti wallpaper, jadwal tema otomatis 06:00–18:00); aksi cepat (Terminal, Mixer, Kunci).
   - `Wallpaper`: pemilih wallpaper online (**Alpha Coders** butuh API key / **Wallhaven** tanpa key) dan sumber **Lokal** (`~/.local/share/wallpapers`, thumbnail, pencarian, favorit persisten), urutan Teratas/Terbaru/Acak, slideshow lokal (5/15/60 menit), cache online 10 menit, pemasangan via `awww img`.
   - `Sistem`: pemilih output/input audio, Wi-Fi (hanya tampil jika ada perangkat Wi-Fi), Bluetooth (hanya jika ada adapter), profil daya (`powerprofilesctl`, hanya jika tersedia), baterai (hanya laptop), ringkasan uptime/load/disk/suhu, dan proses teratas.
@@ -111,6 +111,7 @@ Tanpa key, pilih chip sumber **Wallhaven** di tab `Wallpaper` (tidak memerlukan 
 | `Tray.qml`, `TrayMenu.qml`, `TrayMenuItem.qml`, `TrayTooltip.qml` | Ikon system tray (SNI, monitor utama) + tooltip + popup menu kustom (submenu inline dengan chevron beranimasi, checkbox/radio, `Esc`/klik luar) |
 | `ControlCenter.qml` | Tombol `auto_awesome` + modal Pusat Kontrol (tab `Utama`, `Wallpaper`, `Sistem`) |
 | `SystemPanel.qml`, `PanelChip.qml` | Isi tab `Sistem`: audio, Wi-Fi/Bluetooth kondisional, profil daya, baterai kondisional, ringkasan sistem & proses teratas |
+| `IconChip.qml`, `HoverTip.qml` | Tombol ikon dengan tooltip (navigasi & kontrol Pusat Kontrol) dan popup tooltip ringan non-fokus |
 | `LocalWallpapers.qml` | Singleton: scan `~/.local/share/wallpapers`, favorit persisten, slideshow lokal, apply `awww img` |
 | `Launcher.qml` | Overlay launcher aplikasi / clipboard / emoji / kalkulator-konversi (`qalc`) / window switcher |
 | `Osd.qml`, `BrightnessOsd.qml` | State OSD global + Overlay OSD kecerahan per layar |

@@ -126,6 +126,12 @@ Item {
     if (!powerListProc.running) powerListProc.running = true
   }
 
+  function powerIcon(value) {
+    if (value === "performance") return "speed"
+    if (value === "power-saver") return "energy_savings_leaf"
+    return "balance"
+  }
+
   function setPowerProfile(value) {
     if (powerSetProc.running) return
     powerSetProc.exec(["powerprofilesctl", "set", value])
@@ -339,8 +345,10 @@ Item {
             model: panel.audioSinks
             PanelChip {
               required property var modelData
-              text: panel.audioName(modelData)
+              icon: "speaker"
               active: Pipewire.defaultAudioSink?.id === modelData?.id
+              tooltip: "Output audio: " + panel.audioName(modelData)
+                + " (klik untuk memilih)"
               onClicked: panel.setSink(modelData)
             }
           }
@@ -357,8 +365,10 @@ Item {
             model: panel.audioSources
             PanelChip {
               required property var modelData
-              text: panel.audioName(modelData)
+              icon: "mic"
               active: Pipewire.defaultAudioSource?.id === modelData?.id
+              tooltip: "Input audio: " + panel.audioName(modelData)
+                + " (klik untuk memilih)"
               onClicked: panel.setSource(modelData)
             }
           }
@@ -378,13 +388,15 @@ Item {
           spacing: 6
 
           PanelChip {
-            text: Networking.wifiEnabled ? "Wi-Fi: Ya" : "Wi-Fi: Tidak"
+            icon: Networking.wifiEnabled ? "wifi" : "wifi_off"
             active: Networking.wifiEnabled
+            tooltip: "Wi-Fi: " + (Networking.wifiEnabled ? "Ya" : "Tidak")
             onClicked: panel.toggleWifi()
           }
           PanelChip {
-            text: panel.wifiDevice?.scannerEnabled ? "Scan: Ya" : "Scan: Tidak"
+            icon: "radar"
             active: !!panel.wifiDevice?.scannerEnabled
+            tooltip: "Scan Wi-Fi: " + (panel.wifiDevice?.scannerEnabled ? "Ya" : "Tidak")
             onClicked: panel.toggleWifiScan()
           }
         }
@@ -400,6 +412,8 @@ Item {
               readonly property int signal: Math.round((modelData?.signalStrength ?? 0) * 100)
               text: String(modelData?.name ?? "") + (signal > 0 ? " • " + signal + "%" : "")
               active: !!modelData?.connected
+              tooltip: "Wi-Fi: " + String(modelData?.name ?? "")
+                + (modelData?.connected ? " (tersambung — klik untuk putus)" : " (klik untuk sambung)")
               onClicked: panel.chooseWifi(modelData)
             }
           }
@@ -444,8 +458,9 @@ Item {
           }
 
           PanelChip {
-            text: "Hubungkan"
+            icon: "login"
             active: true
+            tooltip: "Hubungkan ke Wi-Fi"
             onClicked: panel.submitWifiPassword()
           }
         }
@@ -464,14 +479,16 @@ Item {
           spacing: 6
 
           PanelChip {
-            text: panel.btAdapter?.enabled ? "Bluetooth: Ya" : "Bluetooth: Tidak"
+            icon: panel.btAdapter?.enabled ? "bluetooth" : "bluetooth_disabled"
             active: !!panel.btAdapter?.enabled
+            tooltip: "Bluetooth: " + (panel.btAdapter?.enabled ? "Ya" : "Tidak")
             onClicked: panel.toggleBt()
           }
           PanelChip {
-            text: panel.btAdapter?.discovering ? "Scan: Ya" : "Scan: Tidak"
+            icon: "radar"
             active: !!panel.btAdapter?.discovering
             enabled: !!panel.btAdapter?.enabled
+            tooltip: "Scan Bluetooth: " + (panel.btAdapter?.discovering ? "Ya" : "Tidak")
             onClicked: panel.toggleBtScan()
           }
         }
@@ -486,6 +503,8 @@ Item {
               required property var modelData
               text: panel.btName(modelData) + (modelData?.connected ? " (tersambung)" : "")
               active: !!modelData?.connected
+              tooltip: "Bluetooth: " + panel.btName(modelData)
+                + (modelData?.connected ? " (klik untuk putus)" : " (klik untuk sambung)")
               onClicked: panel.toggleBtDevice(modelData)
             }
           }
@@ -508,8 +527,10 @@ Item {
             model: panel.powerProfiles
             PanelChip {
               required property string modelData
-              text: modelData
+              icon: panel.powerIcon(modelData)
               active: panel.currentProfile === modelData
+              tooltip: "Profil daya: " + modelData
+                + (panel.currentProfile === modelData ? " (aktif)" : "")
               onClicked: panel.setPowerProfile(modelData)
             }
           }
