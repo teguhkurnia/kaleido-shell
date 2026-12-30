@@ -37,8 +37,8 @@ Rectangle {
   }
 
   readonly property var modes: [
-    { label: "Gelap", value: "dark" },
-    { label: "Terang", value: "light" }
+    { label: "Gelap", value: "dark", icon: "dark_mode" },
+    { label: "Terang", value: "light", icon: "light_mode" }
   ]
   readonly property var schemes: [
     { label: "Tonal", value: "scheme-tonal-spot" },
@@ -638,10 +638,11 @@ Rectangle {
                   Repeater {
                     model: hub.modes
 
-                    PanelChip {
+                    IconChip {
                       required property var modelData
-                      text: modelData.label
+                      icon: modelData.icon
                       active: Theme.matugenMode === modelData.value
+                      tooltip: "Mode palette: " + modelData.label
                       onClicked: hub.setMode(modelData.value)
                     }
                   }
