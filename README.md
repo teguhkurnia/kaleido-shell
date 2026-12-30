@@ -73,6 +73,11 @@ qs ipc call notif clear
    ```
    lock_cmd = pidof qs >/dev/null && qs ipc call ui lock
    ```
+   Autostart Quickshell di `~/.config/hypr/default/autostart.lua` (di dalam `hl.on("hyprland.start", ...)`, setelah import environment UWSM):
+   ```lua
+   hl.exec_cmd([[${XDG_BIN_HOME:-$HOME/bin}/uwsm-launcher.sh -t service -s s qs -n]])
+   ```
+   (`-n` mencegah instance ganda bila Quickshell sudah berjalan.)
 4. Pastikan tidak ada daemon notifikasi lain yang berjalan (swaync/dunst) karena Quickshell mengambil alih `org.freedesktop.Notifications`.
 5. Untuk picker clipboard, jalankan `wl-paste --watch cliphist store` (biasanya di autostart Hyprland).
 
