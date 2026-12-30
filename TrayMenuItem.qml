@@ -36,8 +36,11 @@ Item {
     color: rowMouse.containsMouse && root.entry?.enabled ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08) : "transparent"
 
     Row {
+      id: rowContent
       anchors.left: parent.left
       anchors.leftMargin: 6
+      anchors.right: root.hasSub ? chevron.left : parent.right
+      anchors.rightMargin: root.hasSub ? 4 : 6
       anchors.verticalCenter: parent.verticalCenter
       spacing: 8
 
@@ -82,21 +85,28 @@ Item {
       Text {
         id: label
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.min(root.labelWidth, Math.max(60, root.width - 50 - (root.hasSub ? 22 : 0)))
+        width: Math.min(root.labelWidth, Math.max(60, rowContent.width - 26))
         text: root.entry?.text ?? ""
         elide: Text.ElideRight
         color: root.entry?.enabled ? Theme.fg : Theme.dim
         font.pixelSize: 13
       }
+    }
 
-      Text {
-        anchors.verticalCenter: parent.verticalCenter
-        visible: root.hasSub
-        text: "chevron_right"
-        font.family: "Material Symbols Rounded"
-        font.pixelSize: 18
-        color: Theme.dim
-      }
+    // Chevron di ujung kanan; berputar saat submenu dibuka/ditutup
+    Text {
+      id: chevron
+      visible: root.hasSub
+      anchors.right: parent.right
+      anchors.rightMargin: 8
+      anchors.verticalCenter: parent.verticalCenter
+      text: "chevron_right"
+      font.family: "Material Symbols Rounded"
+      font.pixelSize: 18
+      color: Theme.dim
+      rotation: root.expanded ? 90 : 0
+      transformOrigin: Item.Center
+      Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
     }
 
     MouseArea {

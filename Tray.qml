@@ -4,10 +4,11 @@ import QtQuick
 // Ikon system tray (StatusNotifierItem) di kanan bar
 Row {
   id: tray
+  property bool enabled: true
   readonly property var items: SystemTray.items.values ?? []
   spacing: 2
   height: 26
-  visible: items.length > 0
+  visible: enabled && items.length > 0
 
   // Klik kiri aktifkan aplikasi, klik tengah aksi sekunder, klik kanan menu konteks
   Repeater {
@@ -16,6 +17,8 @@ Row {
     Item {
       id: entry
       required property var modelData
+      readonly property string tipTitle: (modelData.tooltipTitle || modelData.title || modelData.id || "").trim()
+      readonly property string tipDescription: (modelData.tooltipDescription || "").trim()
       width: 26
       height: 26
 
@@ -50,6 +53,25 @@ Row {
         id: trayMenu
         anchorItem: entry
         trayMenuHandle: entry.modelData.menu
+        onVisibleChanged: if (visible) trayTip.visible = false
+      }
+
+      TrayTooltip {
+        id: trayTip
+        anchorItem: entry
+      }
+
+      Timer {
+        id: tipTimer
+        interval: 450
+        repeat: false
+        onTriggered: {
+          if (!entryMouse.containsMouse || trayMenu.visible) return
+          if (entry.tipTitle.length === 0 && entry.tipDescription.length === 0) return
+          trayTip.title = entry.tipTitle
+          trayTip.description = entry.tipDescription
+          trayTip.visible = true
+        }
       }
 
       MouseArea {
@@ -59,8 +81,21 @@ Row {
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         cursorShape: Qt.PointingHandCursor
 
+        onEntered: {
+          if (!trayMenu.visible) tipTimer.restart()
+        }
+        onExited: {
+          tipTimer.stop()
+          trayTip.visible = false
+        }
+        onPressed: {
+          tipTimer.stop()
+          trayTip.visible = false
+        }
+
         function openMenu() {
           if (!entry.modelData.hasMenu) return
+          trayTip.visible = false
           trayMenu.visible = !trayMenu.visible
         }
 

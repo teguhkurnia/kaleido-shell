@@ -78,6 +78,7 @@ PanelWindow {
   StatusArea {
     barWindow: bar
     compact: bar.portrait || bar.secondary
+    secondary: bar.secondary
     anchors { right: parent.right; rightMargin: 10 }
     height: Theme.barHeight
   }

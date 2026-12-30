@@ -10,6 +10,7 @@ Row {
   id: status
   required property var barWindow
   property bool compact: false
+  property bool secondary: false
   property int cpu: 0
   property double lastCpuTotal: 0
   property double lastCpuIdle: 0
@@ -148,8 +149,9 @@ Row {
 
   PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
 
-  // Ikon system tray
+  // Ikon system tray (hanya monitor utama)
   Tray {
+    enabled: !status.secondary
     anchors.verticalCenter: parent.verticalCenter
   }
 
