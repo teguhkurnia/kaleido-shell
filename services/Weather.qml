@@ -6,6 +6,8 @@ import QtQuick
 // Cuaca ringkas untuk popup kalender (wttr.in, tanpa API key)
 Singleton {
   id: weather
+  readonly property string locationName: "Rancamulya"
+  readonly property string locationQuery: "-7.0038,107.5928"
   property string text: ""
   property string forecast: ""
   property bool loading: false
@@ -24,7 +26,7 @@ Singleton {
     id: fetchProc
     command: [
       "curl", "-fsSL", "--max-time", "8",
-      "https://wttr.in/?format=j1&lang=id"
+      "https://wttr.in/" + weather.locationQuery + "?format=j1&lang=id"
     ]
     stdout: StdioCollector {
       onStreamFinished: {
@@ -33,13 +35,11 @@ Singleton {
         try {
           const d = JSON.parse(raw)
           const cur = d.current_condition?.[0] ?? {}
-          const area = d.nearest_area?.[0]
-          const loc = area?.areaName?.[0]?.value ?? ""
           const cond = cur.weatherDesc?.[0]?.value ?? ""
           const temp = cur.temp_C ?? "?"
           const feels = cur.FeelsLikeC ?? "?"
           if (cond !== "") {
-            weather.text = (loc !== "" ? loc + ": " : "") + cond + " " + temp + "°C (terasa " + feels + "°C)"
+            weather.text = weather.locationName + ": " + cond + " " + temp + "°C (terasa " + feels + "°C)"
           }
           const days = Array.isArray(d.weather) ? d.weather.slice(0, 3) : []
           const names = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
