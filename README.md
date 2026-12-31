@@ -115,7 +115,7 @@ chmod 600 ~/.config/alphacoders.key
 # isi dengan API key Anda (satu baris)
 ```
 
-Tanpa key, pilih chip sumber **Wallhaven** di tab `Wallpaper` (tidak memerlukan key). Hasil pencarian di-cache 10 menit di memori; tombol refresh memaksa pengambilan baru.
+Tanpa key, pilih chip sumber **Wallhaven** di tab `Wallpaper` (tidak memerlukan key). Filter orientasi **Portrait** pada Alpha Coders memakai koleksi mobile (`content_type=mobile_wallpaper`, 1080×1920), sedangkan Lanskap/Semua memakai wallpaper desktop. Hasil pencarian di-cache 10 menit di memori; tombol refresh memaksa pengambilan baru.
 
 ## Struktur File
 

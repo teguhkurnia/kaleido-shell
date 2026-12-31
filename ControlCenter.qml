@@ -230,11 +230,17 @@ Rectangle {
       hub.notice = "API key Alpha Coders belum diatur"
       return
     }
+    const portrait = hub.orientation === "portrait"
+    // Wallpaper potret diambil dari mobile.alphacoders (content_type mobile_wallpaper),
+    // lanskap/semua tetap dari koleksi wallpaper desktop.
     const params = [
       "auth=" + encodeURIComponent(token),
-      "content_type=wallpaper",
-      "width=1920", "height=1080", "operator=min",
-      "min_ratio=1.6", "max_ratio=1.9",
+      portrait ? "content_type=mobile_wallpaper" : "content_type=wallpaper",
+      portrait ? "width=1080" : "width=1920",
+      portrait ? "height=1920" : "height=1080",
+      "operator=min",
+      portrait ? "min_ratio=0.45" : "min_ratio=1.6",
+      portrait ? "max_ratio=0.7" : "max_ratio=1.9",
       "page=1"
     ].join("&")
     const base = "https://api.alphacoders.com/4.0"
