@@ -1,5 +1,4 @@
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
@@ -7,12 +6,14 @@ import "../services"
 import "../components"
 
 // Jendela Settings tengah (layout minimal) dengan sidebar + halaman Appearance
+// Di-lazy-load via Loader di Bar.qml; sinyal close unik agar tidak bentrok dengan Window.closed.
 PanelWindow {
   id: root
   required property var barWindow
   property var pal: Theme
   property bool open: false
   property string page: "appearance"
+  signal dismissRequested()
   property bool schemeOpen: false
   property bool fontOpen: false
   property var fonts: ["System Default"]
@@ -59,15 +60,11 @@ PanelWindow {
     root.open = true
   }
 
-  function toggle(p) {
-    if (root.open) root.close()
-    else root.showPage(p)
-  }
-
   function close() {
     root.open = false
     root.schemeOpen = false
     root.fontOpen = false
+    root.dismissRequested()
   }
 
   function schemeLabel(value) {
@@ -135,15 +132,6 @@ PanelWindow {
   }
 
   Component.onCompleted: if (!fontsProc.running) fontsProc.running = true
-
-  Connections {
-    target: Ipc
-    function onSettingsToggleRequested() {
-      const focused = Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? ""
-      if ((root.barWindow.screen?.name ?? "") !== focused) return
-      root.toggle("appearance")
-    }
-  }
 
   onVisibleChanged: {
     if (visible) backdrop.forceActiveFocus()

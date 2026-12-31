@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import QtQuick
 import "../services"
@@ -9,6 +10,8 @@ import "../windows"
 PanelWindow {
   id: bar
   property var pal: Theme
+  property bool settingsOpen: false
+  property string settingsPage: "appearance"
   readonly property bool portrait: screen.height > screen.width
   readonly property bool secondary: screen !== Quickshell.screens[0]
   readonly property bool minimal: Settings.layoutMode === "minimal"
@@ -16,6 +19,46 @@ PanelWindow {
 
   function openControlCenter(tab) {
     controlCenter.openTab(tab ?? "utama")
+  }
+
+  function openSettingsWindow(page) {
+    bar.settingsPage = page || "appearance"
+    if (!bar.settingsOpen) {
+      bar.settingsOpen = true
+    } else if (settingsLoader.item) {
+      settingsLoader.item.showPage(bar.settingsPage)
+    }
+  }
+
+  function closeSettingsWindow() {
+    if (settingsLoader.item) settingsLoader.item.close()
+    bar.settingsOpen = false
+  }
+
+  function toggleSettingsWindow(page) {
+    if (bar.settingsOpen) bar.closeSettingsWindow()
+    else bar.openSettingsWindow(page)
+  }
+
+  Connections {
+    target: Ipc
+    function onSettingsToggleRequested() {
+      const focused = Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? ""
+      if ((bar.screen?.name ?? "") !== focused) return
+      bar.toggleSettingsWindow("appearance")
+    }
+  }
+
+  Loader {
+    id: minimalBackdropLoader
+    active: bar.minimal
+    sourceComponent: MinimalBackdrop { screen: bar.screen; pal: bar.pal }
+  }
+
+  Loader {
+    id: minimalFrameLoader
+    active: bar.minimal
+    sourceComponent: MinimalFrame { screen: bar.screen; pal: bar.pal }
   }
 
   IdleInhibitor {
@@ -74,7 +117,7 @@ PanelWindow {
     anchors.fill: parent
     barWindow: bar
     pal: bar.pal
-    onSettingsRequested: settingsWindow.toggle("appearance")
+    onSettingsRequested: bar.toggleSettingsWindow("appearance")
   }
 
   Row {
@@ -107,14 +150,19 @@ PanelWindow {
     }
   }
 
-  StatusArea {
-    visible: !bar.minimal
-    barWindow: bar
-    pal: bar.pal
-    compact: bar.portrait || bar.secondary
-    secondary: bar.secondary
-    anchors { right: parent.right; rightMargin: 10 }
-    height: pal.barHeight
+  Loader {
+    id: statusLoader
+    active: !bar.minimal
+    anchors { right: parent.right; rightMargin: 10; top: parent.top }
+    width: item ? item.implicitWidth : 0
+    height: bar.pal.barHeight
+    sourceComponent: StatusArea {
+      barWindow: bar
+      pal: bar.pal
+      compact: bar.portrait || bar.secondary
+      secondary: bar.secondary
+      height: bar.pal.barHeight
+    }
   }
 
   ControlCenter {
@@ -125,9 +173,15 @@ PanelWindow {
     y: 5
   }
 
-  SettingsWindow {
-    id: settingsWindow
-    barWindow: bar
-    pal: bar.pal
+  Loader {
+    id: settingsLoader
+    active: bar.settingsOpen
+    sourceComponent: SettingsWindow {
+      barWindow: bar
+      pal: bar.pal
+      open: true
+      onDismissRequested: bar.settingsOpen = false
+    }
+    onLoaded: if (item) item.showPage(bar.settingsPage)
   }
 }

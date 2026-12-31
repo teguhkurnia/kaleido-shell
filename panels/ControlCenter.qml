@@ -1098,7 +1098,7 @@ Rectangle {
           Text {
             visible: hub.tab === "sistem"
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            text: "Uptime " + (systemPanel ? systemPanel.uptimeText : "-")
+            text: "Uptime " + (systemPanelLoader.item ? systemPanelLoader.item.uptimeText : "-")
             color: pal.dim
             font.pixelSize: 11
           }
@@ -2395,10 +2395,13 @@ Rectangle {
           }
 
           // ================= TAB SISTEM =================
-          SystemPanel {
-            id: systemPanel
-            visible: hub.tab === "sistem"
+          Loader {
+            id: systemPanelLoader
+            active: hub.open && hub.tab === "sistem"
             anchors.fill: parent
+            sourceComponent: SystemPanel {
+              anchors.fill: parent
+            }
           }
         }
       }
