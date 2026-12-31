@@ -13,20 +13,18 @@ Item {
   signal settingsRequested()
 
   readonly property int screenW: barWindow.screen?.width ?? width
-  readonly property int screenH: barWindow.screen?.height ?? height
-  readonly property int marginX: Math.round(screenW * 0.048)
-  readonly property int marginY: Math.round(screenH * 0.05)
-  readonly property int tabH: 32
-  readonly property int leftW: 142
-  readonly property int rightW: 148
-  readonly property int centerW: Math.min(340, Math.round(screenW * 0.14) + 160)
+  readonly property int tabH: Theme.minimalTabHeight
+  readonly property int marginX: Theme.minimalTabMargin
+  readonly property int leftW: Theme.minimalLeftWidth
+  readonly property int rightW: Theme.minimalRightWidth
+  readonly property int centerW: Math.min(Theme.minimalCenterWidth, width - marginX * 2)
 
   SystemClock { id: miniClock; precision: SystemClock.Minutes }
 
   // Tab kiri: tombol sparkle ControlCenter overlay dari Bar.qml; deretan dot workspace
   Item {
     x: root.marginX
-    y: root.marginY
+    y: 0
     width: root.leftW
     height: root.tabH
 
@@ -63,7 +61,7 @@ Item {
   // Tab tengah: jam + indikator media + judul/artis
   Item {
     x: Math.round(root.width / 2 - root.centerW / 2)
-    y: root.marginY
+    y: 0
     width: root.centerW
     height: root.tabH
 
@@ -100,7 +98,7 @@ Item {
   // Tab kanan: Settings, DND, ControlCenter/brightness, Power
   Item {
     x: root.width - root.marginX - root.rightW
-    y: root.marginY
+    y: 0
     width: root.rightW
     height: root.tabH
 

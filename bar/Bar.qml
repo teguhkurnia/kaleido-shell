@@ -12,9 +12,7 @@ PanelWindow {
   readonly property bool portrait: screen.height > screen.width
   readonly property bool secondary: screen !== Quickshell.screens[0]
   readonly property bool minimal: Settings.layoutMode === "minimal"
-  readonly property int minimalMarginX: Math.round((screen?.width ?? 0) * 0.048)
-  readonly property int minimalMarginY: Math.round((screen?.height ?? 0) * 0.05)
-  readonly property int minimalHeight: minimalMarginY + 32
+  readonly property int minimalHeight: Theme.minimalTabHeight
 
   function openControlCenter(tab) {
     controlCenter.openTab(tab ?? "utama")
@@ -123,8 +121,8 @@ PanelWindow {
     id: controlCenter
     barWindow: bar
     pal: bar.pal
-    x: bar.minimal ? bar.minimalMarginX + 4 : 10
-    y: bar.minimal ? bar.minimalMarginY + 1 : 5
+    x: bar.minimal ? Theme.minimalTabMargin + 4 : 10
+    y: bar.minimal ? 4 : 5
   }
 
   SettingsWindow {
