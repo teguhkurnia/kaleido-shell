@@ -1166,83 +1166,133 @@ Rectangle {
               elide: Text.ElideRight
             }
 
-            GridView {
+            Flickable {
               id: wallpaperGrid
               readonly property real gap: 10
-              readonly property int cols: 2
+              readonly property real colWidth: Math.max(80, (width - gap) / 2)
+              readonly property var masonry: buildMasonry()
 
               anchors { top: statusText.bottom; left: parent.left; right: parent.right; bottom: slideshowSection.top; topMargin: 4; bottomMargin: 8 }
               clip: true
               boundsBehavior: Flickable.StopAtBounds
-              cellWidth: width / cols
-              cellHeight: (cellWidth - gap) * 0.5625 + gap
-              model: hub.results
+              contentWidth: width
+              contentHeight: masonry.contentHeight
 
-              delegate: Rectangle {
-                id: tile
-                required property var modelData
-                width: wallpaperGrid.cellWidth - wallpaperGrid.gap
-                height: wallpaperGrid.cellHeight - wallpaperGrid.gap
-                radius: 12
-                color: Theme.card
-                clip: true
-
-                Image {
-                  anchors.fill: parent
-                  source: tile.modelData.thumb
-                  fillMode: Image.PreserveAspectCrop
-                  asynchronous: true
-                  sourceSize { width: 480; height: 270 }
+              // Bagi item ke dua kolom berdasarkan tinggi aktual agar masonry seimbang
+              function buildMasonry() {
+                const cols = [[], []]
+                const heights = [0, 0]
+                const items = hub.results ?? []
+                for (let i = 0; i < items.length; i++) {
+                  const it = items[i]
+                  const w = Number(it.width) || 0
+                  const h = Number(it.height) || 0
+                  let ratio = (w > 0 && h > 0) ? (h / w) : 0.5625
+                  ratio = Math.max(0.5, Math.min(2.4, ratio))
+                  const tileH = Math.max(96, Math.round(wallpaperGrid.colWidth * ratio))
+                  const col = heights[0] <= heights[1] ? 0 : 1
+                  cols[col].push({ item: it, height: tileH })
+                  heights[col] += tileH + wallpaperGrid.gap
                 }
+                return { cols: cols, contentHeight: Math.max(heights[0], heights[1]) }
+              }
 
-                Rectangle {
-                  anchors.fill: parent
-                  radius: 12
-                  color: "transparent"
-                  border.width: hub.appliedId === tile.modelData.id ? 2 : 1
-                  border.color: hub.appliedId === tile.modelData.id
-                    ? Theme.accent
-                    : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
-                }
+              Row {
+                spacing: wallpaperGrid.gap
 
-                Rectangle {
-                  visible: hub.applyingId === tile.modelData.id
-                  anchors.fill: parent
-                  color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.7)
+                Column {
+                  width: wallpaperGrid.colWidth
+                  spacing: wallpaperGrid.gap
 
-                  Row {
-                    anchors.centerIn: parent
-                    spacing: 6
-
-                    Text {
-                      text: "progress_activity"
-                      font.family: "Material Symbols Rounded"
-                      font.pixelSize: 16
-                      color: Theme.accent
-                    }
-                    Text {
-                      text: "Menerapkan..."
-                      color: Theme.fg
-                      font.pixelSize: 11
-                    }
+                  Repeater {
+                    model: wallpaperGrid.masonry.cols[0]
+                    delegate: wallpaperTile
                   }
                 }
 
-                MouseArea {
-                  anchors.fill: parent
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: hub.applyWallpaper(tile.modelData)
-                }
+                Column {
+                  width: wallpaperGrid.colWidth
+                  spacing: wallpaperGrid.gap
 
-                IconChip {
-                  visible: tile.modelData.source === "local"
-                  anchors { top: parent.top; right: parent.right; topMargin: 8; rightMargin: 8 }
-                  readonly property bool fav: (LocalWallpapers.favorites ?? []).indexOf(tile.modelData.path) !== -1
-                  icon: fav ? "star" : "star_border"
-                  tooltip: fav ? "Hapus dari favorit" : "Tambah ke favorit"
-                  active: fav
-                  buttonSize: 26
-                  onClicked: LocalWallpapers.toggleFavorite(tile.modelData.path)
+                  Repeater {
+                    model: wallpaperGrid.masonry.cols[1]
+                    delegate: wallpaperTile
+                  }
+                }
+              }
+
+              Component {
+                id: wallpaperTile
+
+                Rectangle {
+                  id: tile
+                  required property var modelData
+                  readonly property var item: modelData.item
+
+                  width: wallpaperGrid.colWidth
+                  height: modelData.height ?? 160
+                  radius: 12
+                  color: Theme.card
+                  clip: true
+
+                  Image {
+                    anchors.fill: parent
+                    source: tile.item.thumb
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    sourceSize.width: 480
+                    sourceSize.height: Math.max(270, Math.round(480 * tile.height / Math.max(1, tile.width)))
+                  }
+
+                  Rectangle {
+                    anchors.fill: parent
+                    radius: 12
+                    color: "transparent"
+                    border.width: hub.appliedId === tile.item.id ? 2 : 1
+                    border.color: hub.appliedId === tile.item.id
+                      ? Theme.accent
+                      : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
+                  }
+
+                  Rectangle {
+                    visible: hub.applyingId === tile.item.id
+                    anchors.fill: parent
+                    color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.7)
+
+                    Row {
+                      anchors.centerIn: parent
+                      spacing: 6
+
+                      Text {
+                        text: "progress_activity"
+                        font.family: "Material Symbols Rounded"
+                        font.pixelSize: 16
+                        color: Theme.accent
+                      }
+                      Text {
+                        text: "Menerapkan..."
+                        color: Theme.fg
+                        font.pixelSize: 11
+                      }
+                    }
+                  }
+
+                  MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: hub.applyWallpaper(tile.item)
+                  }
+
+                  IconChip {
+                    visible: tile.item.source === "local"
+                    anchors { top: parent.top; right: parent.right; topMargin: 8; rightMargin: 8 }
+                    readonly property bool fav: (LocalWallpapers.favorites ?? []).indexOf(tile.item.path) !== -1
+                    icon: fav ? "star" : "star_border"
+                    tooltip: fav ? "Hapus dari favorit" : "Tambah ke favorit"
+                    active: fav
+                    buttonSize: 26
+                    onClicked: LocalWallpapers.toggleFavorite(tile.item.path)
+                  }
                 }
               }
             }
