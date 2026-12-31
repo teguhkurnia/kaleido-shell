@@ -471,6 +471,7 @@ Item {
     Item {
       width: parent.width
       height: 32
+      z: 40
       Row {
         anchors { left: parent.left; verticalCenter: parent.verticalCenter }
         spacing: 6
