@@ -121,8 +121,8 @@ PanelWindow {
     id: controlCenter
     barWindow: bar
     pal: bar.pal
-    x: bar.minimal ? Theme.minimalTabMargin + 4 : 10
-    y: bar.minimal ? 4 : 5
+    x: bar.minimal ? Theme.minimalSidePadding : 10
+    y: 5
   }
 
   SettingsWindow {

@@ -40,11 +40,15 @@ Singleton {
 
   readonly property int barHeight: 40
   readonly property int corner: 18
-  readonly property int minimalTabHeight: 38
-  readonly property int minimalTabMargin: 24
-  readonly property int minimalLeftWidth: 154
-  readonly property int minimalCenterWidth: 320
-  readonly property int minimalRightWidth: 156
+  readonly property int minimalTabHeight: 40
+  readonly property int minimalTopBezel: 8
+  readonly property int minimalFlareWidth: 18
+  readonly property int minimalFlareHeight: 16
+  readonly property int minimalBottomRadius: 16
+  readonly property int minimalSidePadding: 20
+  readonly property int minimalLeftWidth: 180
+  readonly property int minimalCenterWidth: 340
+  readonly property int minimalRightWidth: 180
 
   function pickColor(colors, token, fallback) {
     const entry = colors?.[token]

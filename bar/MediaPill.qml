@@ -54,7 +54,7 @@ Item {
       text: root.player?.isPlaying ? "pause" : "music_note"
     }
     BarLabel {
-      width: Math.min(implicitWidth, root.showArtist ? 220 : 180)
+      width: Math.min(implicitWidth, root.showArtist ? 190 : 180)
       elide: Text.ElideRight
       text: {
         const title = String(root.player?.trackTitle ?? "")

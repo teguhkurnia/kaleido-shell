@@ -14,22 +14,21 @@ Item {
 
   readonly property int screenW: barWindow.screen?.width ?? width
   readonly property int tabH: Theme.minimalTabHeight
-  readonly property int marginX: Theme.minimalTabMargin
   readonly property int leftW: Theme.minimalLeftWidth
   readonly property int rightW: Theme.minimalRightWidth
-  readonly property int centerW: Math.min(Theme.minimalCenterWidth, width - marginX * 2)
+  readonly property int centerW: Math.min(Theme.minimalCenterWidth, width - leftW - rightW)
 
   SystemClock { id: miniClock; precision: SystemClock.Minutes }
 
   // Tab kiri: tombol sparkle ControlCenter overlay dari Bar.qml; deretan dot workspace
   Item {
-    x: root.marginX
+    x: 0
     y: 0
     width: root.leftW
     height: root.tabH
 
     Row {
-      anchors { left: parent.left; leftMargin: 42; verticalCenter: parent.verticalCenter }
+      anchors { left: parent.left; leftMargin: Theme.minimalSidePadding + 36; verticalCenter: parent.verticalCenter }
       spacing: 5
 
       Repeater {
@@ -97,13 +96,13 @@ Item {
 
   // Tab kanan: Settings, DND, ControlCenter/brightness, Power
   Item {
-    x: root.width - root.marginX - root.rightW
+    x: root.width - root.rightW
     y: 0
     width: root.rightW
     height: root.tabH
 
     Row {
-      anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+      anchors { right: parent.right; rightMargin: Theme.minimalSidePadding; verticalCenter: parent.verticalCenter }
       spacing: 2
 
       Item {
