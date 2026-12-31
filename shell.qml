@@ -7,6 +7,7 @@ import "windows"
 ShellRoot {
   Lock { }
   PolkitDialog { }
+  LayoutPadding { }
 
   Variants {
     model: Quickshell.screens

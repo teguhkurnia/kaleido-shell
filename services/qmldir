@@ -11,3 +11,5 @@ singleton Recorder Recorder.qml
 singleton Weather Weather.qml
 singleton Reminders Reminders.qml
 singleton KeyboardState KeyboardState.qml
+# Hyprland padding adapter per layout
+LayoutPadding LayoutPadding.qml

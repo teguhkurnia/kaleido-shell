@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 
-// Pengaturan persisten di ~/.config/quickshell/settings.json
+// Pengaturan persisten di ~/.config/quickshell/settings.json (layout + font + widget)
 Singleton {
   id: settings
 

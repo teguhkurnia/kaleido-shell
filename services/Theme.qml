@@ -38,6 +38,8 @@ Singleton {
   property string globalMonitor: ""
   property string paletteOutput: ""
 
+  signal paletteReloaded()
+
   readonly property int barHeight: 40
   readonly property int corner: 18
   readonly property int minimalTabHeight: 40
@@ -289,7 +291,10 @@ Singleton {
       const job = theme.activeJob
       if (job) theme.handlePaletteOutput(theme.paletteOutput)
       // Terapkan lagi warna border Hyprland hasil template matugen untuk monitor utama
-      if (job?.global && exitCode === 0) Quickshell.execDetached(["hyprctl", "reload"])
+      if (job?.global && exitCode === 0) {
+        Quickshell.execDetached(["hyprctl", "reload"])
+        theme.paletteReloaded()
+      }
       theme.activeJob = null
       theme.paletteOutput = ""
       theme.startNextPaletteJob()
