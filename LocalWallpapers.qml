@@ -11,8 +11,8 @@ Singleton {
   property var items: []
   property bool loading: false
   property var favorites: []
-  property bool slideshowEnabled: false
-  property int slideshowMinutes: 15
+  readonly property bool slideshowEnabled: Settings.slideshowEnabled
+  readonly property int slideshowMinutes: Settings.slideshowMinutes
   property string currentPath: ""
   property bool pendingSlideAfterScan: false
   property string pendingSlide: ""
@@ -97,19 +97,28 @@ Singleton {
     command: [
       "sh", "-c",
       'find "$HOME/.local/share/wallpapers" -maxdepth 1 -type f ' +
-      '\\( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" \\) ' +
-      '-printf "%T@ %p\\n" 2>/dev/null'
+      '\\( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" \\) -print0 2>/dev/null | ' +
+      'while IFS= read -r -d "" f; do ' +
+      'dim=$(identify -format "%w %h" "$f" 2>/dev/null || echo "0 0"); ' +
+      'mt=$(stat -c "%Y" "$f" 2>/dev/null || echo 0); ' +
+      'printf "%s|%s|%s\\n" "$mt" "$f" "$dim"; ' +
+      'done'
     ]
     stdout: StdioCollector {
       onStreamFinished: {
         const out = []
-        for (const line of text.split("\n")) {
-          const s = line.trim()
+        for (const raw of text.split("\n")) {
+          const s = raw.trim()
           if (s === "") continue
-          const sp = s.indexOf(" ")
-          if (sp <= 0) continue
-          const mtime = Number(s.slice(0, sp)) || 0
-          const path = s.slice(sp + 1)
+          const p1 = s.indexOf("|")
+          if (p1 <= 0) continue
+          const p2 = s.indexOf("|", p1 + 1)
+          if (p2 <= 0) continue
+          const mtime = Number(s.slice(0, p1)) || 0
+          const path = s.slice(p1 + 1, p2)
+          const dims = s.slice(p2 + 1).trim().split(/\s+/)
+          const width = Number(dims[0]) || 0
+          const height = Number(dims[1]) || 0
           const file = path.split("/").pop()
           const name = file.replace(/\.[^.]+$/, "")
           out.push({
@@ -117,7 +126,10 @@ Singleton {
             path: path,
             thumb: "file://" + path,
             name: name,
-            resolution: "Lokal",
+            width: width,
+            height: height,
+            orientation: (width > 0 && height > 0) ? (width >= height ? "landscape" : "portrait") : "unknown",
+            resolution: (width > 0 && height > 0) ? (width + "x" + height) : "Lokal",
             source: "local",
             mtime: mtime
           })

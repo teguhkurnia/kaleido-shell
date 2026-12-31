@@ -7,6 +7,11 @@ PanelWindow {
   readonly property bool portrait: screen.height > screen.width
   readonly property bool secondary: screen !== Quickshell.screens[0]
 
+  IdleInhibitor {
+    window: bar
+    enabled: IdleManager.inhibited
+  }
+
   anchors { left: true; right: true; top: true }
   implicitHeight: Theme.barHeight + Theme.corner
   exclusiveZone: Theme.barHeight

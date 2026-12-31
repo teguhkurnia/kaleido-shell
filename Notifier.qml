@@ -16,10 +16,11 @@ Singleton {
   readonly property string statePath: (Quickshell.env("HOME") ?? "") + "/.local/state/quickshell/notifier-state.json"
   property var savedHistory: []
   property var liveKeys: ({})
+  property var pendingGeneration: ({})
   property var mutedApps: []
-  property bool dndSchedule: false
-  readonly property int dndStartHour: 22
-  readonly property int dndEndHour: 7
+  readonly property bool dndSchedule: Settings.dndSchedule
+  readonly property int dndStartHour: Settings.dndStartHour
+  readonly property int dndEndHour: Settings.dndEndHour
   property string pendingSave: ""
   property bool loaded: false
   property bool saveQueued: false
@@ -113,10 +114,9 @@ Singleton {
       notifier.savedHistory = merged.slice(0, 50)
       const muted = (notifier.mutedApps ?? []).concat(Array.isArray(data?.mutedApps) ? data.mutedApps : [])
       notifier.mutedApps = Array.from(new Set(muted.map(String)))
-      notifier.dndSchedule = !!data?.dndSchedule
     } catch (e) {}
     notifier.loaded = true
-    if (notifier.dndSchedule) notifier.checkDndSchedule()
+    notifier.resolvePendingGeneration()
     if (notifier.saveQueued) {
       notifier.saveQueued = false
       notifier.saveState()
@@ -131,7 +131,6 @@ Singleton {
     const payload = JSON.stringify({
       history: notifier.savedHistory ?? [],
       mutedApps: notifier.mutedApps ?? [],
-      dndSchedule: notifier.dndSchedule
     })
     if (saveProc.running) {
       notifier.pendingSave = payload
@@ -146,6 +145,45 @@ Singleton {
 
   function recordKey(nid) {
     return String(nid) + ":" + Date.now()
+  }
+
+  function resolvePendingGeneration() {
+    const pending = notifier.pendingGeneration ?? {}
+    const ids = Object.keys(pending)
+    if (ids.length === 0) return
+    const nextKeys = Object.assign({}, notifier.liveKeys ?? {})
+    const history = (notifier.savedHistory ?? []).slice()
+    const used = Object.values(nextKeys)
+    for (const nid of ids) {
+      const p = pending[nid]
+      const existing = history.find(r =>
+        used.indexOf(r.key) === -1
+        && r.appName === String(p.appName ?? "")
+        && r.summary === String(p.summary ?? "")
+        && r.body === String(p.body ?? ""))
+      if (existing) {
+        nextKeys[nid] = existing.key
+        used.push(existing.key)
+      } else {
+        const key = notifier.recordKey(nid)
+        nextKeys[nid] = key
+        used.push(key)
+        history.unshift({
+          key: key,
+          appName: String(p.appName ?? ""),
+          appIcon: String(p.appIcon ?? ""),
+          image: String(p.image ?? ""),
+          summary: String(p.summary ?? ""),
+          body: String(p.body ?? ""),
+          urgency: Number(p.urgency ?? 1),
+          time: Date.now()
+        })
+      }
+    }
+    notifier.liveKeys = nextKeys
+    notifier.savedHistory = history.slice(0, 50)
+    notifier.pendingGeneration = ({})
+    notifier.saveState()
   }
 
   function trackLive(notification) {
@@ -163,6 +201,19 @@ Singleton {
         const next = Object.assign({}, notifier.liveKeys ?? {})
         next[nid] = key
         notifier.liveKeys = next
+        return
+      }
+      if (!notifier.loaded) {
+        const pending = Object.assign({}, notifier.pendingGeneration ?? {})
+        pending[nid] = {
+          appName: String(notification.appName ?? ""),
+          appIcon: String(notification.appIcon ?? ""),
+          image: String(notification.image ?? ""),
+          summary: String(notification.summary ?? ""),
+          body: String(notification.body ?? ""),
+          urgency: Number(notification.urgency ?? 1)
+        }
+        notifier.pendingGeneration = pending
         return
       }
     }
@@ -188,6 +239,12 @@ Singleton {
 
   function forgetLive(notification) {
     const nid = String(notification.id)
+    const pending = notifier.pendingGeneration ?? {}
+    if (pending[nid]) {
+      const nextPending = Object.assign({}, pending)
+      delete nextPending[nid]
+      notifier.pendingGeneration = nextPending
+    }
     const key = notifier.liveKeys?.[nid] ?? ""
     if (key === "") return
     const next = Object.assign({}, notifier.liveKeys)
@@ -234,9 +291,8 @@ Singleton {
   }
 
   function setDndSchedule(enabled) {
-    notifier.dndSchedule = !!enabled
-    notifier.saveState()
-    if (notifier.dndSchedule) notifier.checkDndSchedule()
+    Settings.setDndSchedule(enabled)
+    if (enabled) notifier.checkDndSchedule()
   }
 
   function showPopup(notification) {

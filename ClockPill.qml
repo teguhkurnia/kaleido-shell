@@ -14,7 +14,11 @@ Item {
   readonly property var bulan: ["Januari", "Februari", "Maret", "April", "Mei", "Juni",
     "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
   readonly property var cells: root.buildCells(root.viewYear, root.viewMonth)
-  readonly property real cellW: 304 / 7
+  readonly property real cellW: 328 / 7
+  property string selectedDate: ""
+  property string remError: ""
+  readonly property var sortedReminders: (Settings.reminders ?? []).slice().sort((a, b) =>
+    String((a.date ?? "") + " " + (a.time ?? "")).localeCompare(String((b.date ?? "") + " " + (b.time ?? ""))))
 
   width: clockPill.width
   height: clockPill.height
@@ -40,28 +44,62 @@ Item {
     }
   }
 
+  function isoDate(d) {
+    const yy = d.getFullYear()
+    const mm = d.getMonth() + 1
+    const dd = d.getDate()
+    return yy + "-" + (mm < 10 ? "0" + mm : mm) + "-" + (dd < 10 ? "0" + dd : dd)
+  }
+
   function buildCells(y, m) {
     const first = new Date(y, m, 1).getDay()
     const today = clock.date
     const out = []
     for (let i = 0; i < 42; i++) {
       const d = new Date(y, m, i - first + 1)
+      const iso = root.isoDate(d)
       out.push({
         day: d.getDate(),
+        iso: iso,
         inMonth: d.getMonth() === m && d.getFullYear() === y,
-        isToday: d.getFullYear() === today.getFullYear()
-          && d.getMonth() === today.getMonth()
-          && d.getDate() === today.getDate()
+        isToday: iso === root.isoDate(today),
+        isSelected: iso === root.selectedDate
       })
     }
     return out
+  }
+
+  function addReminderFromUI() {
+    const time = String(remTimeInput.text ?? "").trim()
+    const title = String(remTitleInput.text ?? "").trim()
+    if (!/^\d{2}:\d{2}$/.test(time)) {
+      root.remError = "Format jam harus HH:MM"
+      return
+    }
+    if (title === "") {
+      root.remError = "Tulis nama pengingat"
+      return
+    }
+    const date = root.selectedDate !== "" ? root.selectedDate : root.isoDate(clock.date)
+    if (Settings.addReminder(date, time, title)) {
+      remTimeInput.text = ""
+      remTitleInput.text = ""
+      root.remError = ""
+    } else {
+      root.remError = "Gagal menambah pengingat"
+    }
   }
 
   function openCalendar() {
     const now = clock.date
     root.viewYear = now.getFullYear()
     root.viewMonth = now.getMonth()
+    root.selectedDate = root.isoDate(now)
+    root.remError = ""
     root.open = true
+    Weather.refresh()
+    remTimeInput.text = ""
+    remTitleInput.text = ""
   }
 
   function closeCalendar() {
@@ -115,7 +153,7 @@ Item {
       Rectangle {
         id: card
         anchors { top: parent.top; horizontalCenter: parent.horizontalCenter; topMargin: Theme.barHeight + 10 }
-        width: 336
+        width: 360
         height: contentCol.implicitHeight + 28
         radius: 18
         color: Theme.bg
@@ -192,6 +230,29 @@ Item {
           }
 
           Row {
+            visible: Weather.text !== ""
+            width: parent.width
+            spacing: 6
+
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              text: "cloud"
+              font.family: "Material Symbols Rounded"
+              font.pixelSize: 16
+              color: Theme.accent
+            }
+
+            Text {
+              width: parent.width - 22
+              anchors.verticalCenter: parent.verticalCenter
+              text: Weather.text
+              color: Theme.dim
+              font.pixelSize: 10
+              elide: Text.ElideRight
+            }
+          }
+
+          Row {
             width: parent.width
 
             Repeater {
@@ -233,7 +294,13 @@ Item {
                   width: root.cellW - 6
                   height: 28
                   radius: 10
-                  color: dayCell.modelData.isToday ? Theme.accent : "transparent"
+                  color: dayCell.modelData.isToday
+                    ? Theme.accent
+                    : (dayCell.modelData.isSelected
+                      ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.24)
+                      : "transparent")
+                  border.width: dayCell.modelData.isSelected && !dayCell.modelData.isToday ? 1 : 0
+                  border.color: Theme.accent
 
                   Text {
                     anchors.centerIn: parent
@@ -242,8 +309,14 @@ Item {
                       ? Theme.bg
                       : (dayCell.modelData.inMonth ? Theme.fg : Theme.dim)
                     font.pixelSize: 12
-                    font.weight: dayCell.modelData.isToday ? Font.DemiBold : Font.Normal
+                    font.weight: dayCell.modelData.isToday || dayCell.modelData.isSelected ? Font.DemiBold : Font.Normal
                   }
+                }
+
+                MouseArea {
+                  anchors.fill: parent
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: root.selectedDate = dayCell.modelData.iso
                 }
               }
             }
@@ -273,6 +346,179 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.goToday()
               }
+            }
+          }
+
+          Rectangle { width: parent.width; height: 1; color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08) }
+
+          Text {
+            text: "Pengingat • " + (root.selectedDate !== "" ? root.selectedDate.split("-").reverse().join("/") : Qt.formatDateTime(clock.date, "dd/MM/yyyy"))
+            color: Theme.fg
+            font.pixelSize: 11
+            font.weight: Font.DemiBold
+          }
+
+          Row {
+            width: parent.width
+            spacing: 6
+
+            Rectangle {
+              width: 58
+              height: 30
+              radius: 10
+              color: Qt.rgba(Theme.card.r, Theme.card.g, Theme.card.b, 0.7)
+              border.width: 1
+              border.color: remTimeInput.activeFocus ? Theme.accent : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
+
+              TextInput {
+                id: remTimeInput
+                anchors.fill: parent
+                horizontalAlignment: TextInput.AlignHCenter
+                verticalAlignment: TextInput.AlignVCenter
+                color: Theme.fg
+                font.pixelSize: 11
+                maximumLength: 5
+                selectionColor: Theme.accent
+                selectedTextColor: Theme.bg
+                onTextChanged: if (root.remError !== "") root.remError = ""
+                onAccepted: remTitleInput.forceActiveFocus()
+
+                Text {
+                  anchors.centerIn: parent
+                  visible: remTimeInput.text.length === 0
+                  text: "HH:MM"
+                  color: Theme.dim
+                  font.pixelSize: 11
+                }
+              }
+            }
+
+            Rectangle {
+              width: parent.width - 58 - 30 - 12
+              height: 30
+              radius: 10
+              color: Qt.rgba(Theme.card.r, Theme.card.g, Theme.card.b, 0.7)
+              border.width: 1
+              border.color: remTitleInput.activeFocus ? Theme.accent : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
+
+              TextInput {
+                id: remTitleInput
+                anchors { left: parent.left; leftMargin: 10; right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                color: Theme.fg
+                font.pixelSize: 11
+                selectionColor: Theme.accent
+                selectedTextColor: Theme.bg
+                clip: true
+                onTextChanged: if (root.remError !== "") root.remError = ""
+                onAccepted: root.addReminderFromUI()
+
+                Text {
+                  anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                  visible: remTitleInput.text.length === 0
+                  text: "Nama pengingat..."
+                  color: Theme.dim
+                  font.pixelSize: 11
+                }
+              }
+            }
+
+            IconChip {
+              icon: "add_alert"
+              buttonSize: 28
+              tooltip: "Tambah pengingat"
+              onClicked: root.addReminderFromUI()
+            }
+          }
+
+          Text {
+            visible: root.remError !== ""
+            text: root.remError
+            color: "#ffb4ab"
+            font.pixelSize: 10
+          }
+
+          Column {
+            visible: (Settings.reminders ?? []).length > 0
+            width: parent.width
+            spacing: 4
+
+            Repeater {
+              model: root.sortedReminders
+
+              Row {
+                required property var modelData
+                width: parent.width
+                spacing: 6
+
+                Text {
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: 84
+                  text: String(modelData.date ?? "").slice(5).replace("-", "/") + " " + String(modelData.time ?? "")
+                  color: Theme.accent
+                  font.pixelSize: 10
+                }
+
+                Text {
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: parent.width - 84 - 24 - 12
+                  text: String(modelData.title ?? "")
+                  color: Theme.fg
+                  font.pixelSize: 11
+                  elide: Text.ElideRight
+                }
+
+                IconChip {
+                  icon: "delete"
+                  buttonSize: 22
+                  tooltip: "Hapus pengingat"
+                  onClicked: Settings.removeReminder(modelData.id)
+                }
+              }
+            }
+          }
+
+          Row {
+            width: parent.width
+            spacing: 6
+
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              text: "Timer"
+              color: Theme.dim
+              font.pixelSize: 10
+            }
+
+            PanelChip {
+              visible: !Reminders.timerActive
+              text: "5m"
+              onClicked: Reminders.startTimer(5)
+            }
+            PanelChip {
+              visible: !Reminders.timerActive
+              text: "15m"
+              onClicked: Reminders.startTimer(15)
+            }
+            PanelChip {
+              visible: !Reminders.timerActive
+              text: "30m"
+              onClicked: Reminders.startTimer(30)
+            }
+
+            Text {
+              visible: Reminders.timerActive
+              anchors.verticalCenter: parent.verticalCenter
+              text: Reminders.remainingText
+              color: Theme.accent
+              font.pixelSize: 12
+              font.weight: Font.DemiBold
+            }
+
+            IconChip {
+              visible: Reminders.timerActive
+              icon: "cancel"
+              buttonSize: 24
+              tooltip: "Batalkan timer"
+              onClicked: Reminders.cancelTimer()
             }
           }
         }

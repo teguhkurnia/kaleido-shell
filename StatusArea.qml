@@ -188,6 +188,15 @@ Row {
     anchors.verticalCenter: parent.verticalCenter
   }
 
+  // Indikator privasi & rekam layar
+  PrivacyIndicator {
+    anchors.verticalCenter: parent.verticalCenter
+  }
+
+  RecorderIndicator {
+    anchors.verticalCenter: parent.verticalCenter
+  }
+
   // Pill kecepatan internet (di kiri media, disembunyikan saat compact)
   Pill {
     visible: !status.compact
@@ -335,6 +344,34 @@ Row {
           const step = wheel.angleDelta.y > 0 ? "+5%" : "5%-"
           brightnessSet.exec(["brightnessctl", "-c", "backlight", "set", step])
         }
+      }
+    }
+
+    // Indikator Tetap Terjaga
+    Item {
+      visible: IdleManager.inhibited
+      anchors.verticalCenter: parent.verticalCenter
+      implicitWidth: idleIcon.implicitWidth
+      implicitHeight: idleIcon.implicitHeight
+
+      BarIcon {
+        id: idleIcon
+        text: "coffee"
+        color: Theme.accent
+      }
+
+      MouseArea {
+        id: idleMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: IdleManager.toggleInhibit()
+      }
+
+      HoverTip {
+        anchorItem: idleIcon
+        text: "Tetap Terjaga aktif (klik untuk mematikan)"
+        visible: idleMouse.containsMouse
       }
     }
 

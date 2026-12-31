@@ -12,11 +12,19 @@ Item {
 
   // Audio
   PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
+  PwObjectTracker { objects: panel.appStreams }
   readonly property var audioSinks: (Pipewire.nodes.values ?? []).filter(n =>
     n && n.ready && n.isSink && !n.isStream && ((n.type & PwNodeType.AudioSink) !== 0))
   readonly property var audioSources: (Pipewire.nodes.values ?? []).filter(n =>
     n && n.ready && !n.isSink && !n.isStream && ((n.type & PwNodeType.AudioSource) !== 0))
   readonly property bool hasAudio: audioSinks.length > 0 || audioSources.length > 0
+  readonly property var appStreams: (Pipewire.nodes.values ?? []).filter(n =>
+    n && n.isStream && n.isSink && (n.type & PwNodeType.Audio) !== 0)
+  function streamName(node) {
+    if (!node) return ""
+    const p = node.properties ?? {}
+    return String(p["application.name"] || p["media.name"] || node.description || node.nickname || node.name || ("#" + node.id))
+  }
 
   function audioName(node) {
     if (!node) return ""
@@ -541,6 +549,115 @@ Item {
               text: panel.powerLabel(modelData)
               active: panel.currentProfile === modelData
               onClicked: panel.setPowerProfile(modelData)
+            }
+          }
+        }
+      }
+
+      SectionCard {
+        visible: NightLight.available
+        title: "Night light"
+
+        Flow {
+          width: parent.width
+          spacing: 6
+
+          PanelChip {
+            icon: "nightlight"
+            active: NightLight.active
+            tooltip: "Night light (hyprsunset): " + (NightLight.active ? "Aktif" : "Mati")
+            onClicked: Settings.setNightLight(!Settings.nightLightEnabled, undefined, undefined)
+          }
+
+          PanelChip {
+            icon: "schedule"
+            active: Settings.nightLightSchedule
+            tooltip: "Jadwal night light "
+              + (Settings.nightLightStart < 10 ? "0" : "") + Settings.nightLightStart + ":00–"
+              + (Settings.nightLightEnd < 10 ? "0" : "") + Settings.nightLightEnd + ":00"
+            onClicked: Settings.setNightLight(undefined, !Settings.nightLightSchedule, undefined)
+          }
+        }
+      }
+
+      SectionCard {
+        visible: panel.appStreams.length > 0
+        title: "Volume per aplikasi"
+
+        Repeater {
+          model: panel.appStreams
+
+          Column {
+            id: streamRow
+            required property var modelData
+            width: parent.width
+            spacing: 4
+
+            Row {
+              width: parent.width
+              spacing: 8
+
+              Text {
+                width: parent.width - 30
+                text: panel.streamName(streamRow.modelData)
+                color: Theme.fg
+                font.pixelSize: 11
+                elide: Text.ElideRight
+              }
+
+              IconChip {
+                icon: streamRow.modelData?.audio?.muted ? "volume_off" : "volume_up"
+                active: !!streamRow.modelData?.audio?.muted
+                tooltip: "Bisukan " + panel.streamName(streamRow.modelData)
+                buttonSize: 24
+                onClicked: {
+                  if (streamRow.modelData?.audio)
+                    streamRow.modelData.audio.muted = !streamRow.modelData.audio.muted
+                }
+              }
+            }
+
+            Item {
+              id: streamSlider
+              width: parent.width
+              height: 16
+
+              Rectangle {
+                id: streamTrack
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                height: 6
+                radius: 3
+                color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.10)
+
+                Rectangle {
+                  width: parent.width * Math.max(0, Math.min(1, streamRow.modelData?.audio?.volume ?? 0))
+                  height: parent.height
+                  radius: 3
+                  color: Theme.accent
+                }
+              }
+
+              Rectangle {
+                width: 12; height: 12; radius: 6
+                color: Theme.accent
+                x: Math.max(0, Math.min(streamTrack.width - width,
+                  streamTrack.width * Math.max(0, Math.min(1, streamRow.modelData?.audio?.volume ?? 0)) - width / 2))
+                anchors.verticalCenter: parent.verticalCenter
+              }
+
+              MouseArea {
+                anchors.fill: parent
+                enabled: !!streamRow.modelData?.audio
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onPressed: mouse => {
+                  if (streamRow.modelData?.audio && streamTrack.width > 0)
+                    streamRow.modelData.audio.volume = Math.max(0, Math.min(1, mouse.x / streamTrack.width))
+                }
+                onPositionChanged: mouse => {
+                  if (pressed && streamRow.modelData?.audio && streamTrack.width > 0)
+                    streamRow.modelData.audio.volume = Math.max(0, Math.min(1, mouse.x / streamTrack.width))
+                }
+              }
             }
           }
         }

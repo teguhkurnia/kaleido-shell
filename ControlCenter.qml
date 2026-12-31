@@ -12,14 +12,18 @@ Rectangle {
   property bool open: false
   property string tab: "utama"
   property var results: []
-  property string source: "local"
+  property string source: Settings.wallpaperSource
   property string activeSource: ""
   property bool restartAfterLoad: false
   // Cache hasil pencarian berbasis waktu (10 menit) agar hemat kuota API
   readonly property int cacheTtlMs: 10 * 60 * 1000
   property var cache: ({})
   property string pendingCacheKey: ""
-  property string sort: "top"
+  property string sort: Settings.wallpaperSort
+  property string monitor: Settings.wallpaperMonitor
+  property string orientation: Settings.wallpaperOrientation
+  property bool colorPickerAvailable: false
+  readonly property var monitorChoices: ["all"].concat((Quickshell.screens ?? []).map(s => s.name))
   property string apiKey: ""
   property bool loading: false
   property string notice: ""
@@ -83,6 +87,47 @@ Rectangle {
 
   PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
 
+  Component.onCompleted: {
+    Settings.ensureMonitors((Quickshell.screens ?? []).map(s => s.name))
+    colorProbeProc.running = true
+  }
+
+  function pickColor() {
+    if (!hub.colorPickerAvailable || colorProc.running) return
+    hub.notice = ""
+    colorProc.running = true
+  }
+
+  function copyColor(hex) {
+    if (!hex) return
+    Quickshell.execDetached(["wl-copy", String(hex)])
+    hub.notice = "Warna disalin: " + hex
+  }
+
+  function setMonitor(value) {
+    hub.monitor = String(value)
+    Settings.setWallpaperMonitor(hub.monitor)
+  }
+
+  function setOrientation(value) {
+    if (hub.orientation === value) return
+    hub.orientation = String(value)
+    Settings.setWallpaperOrientation(hub.orientation)
+    hub.search(queryInput.text)
+  }
+
+  function orientationMatches(item) {
+    if (hub.orientation === "all") return true
+    let w = Number(item?.width ?? 0)
+    let h = Number(item?.height ?? 0)
+    if ((!w || !h) && item?.resolution) {
+      const m = String(item.resolution).match(/(\d+)\s*[x×]\s*(\d+)/i)
+      if (m) { w = Number(m[1]); h = Number(m[2]) }
+    }
+    if (!w || !h) return true
+    return hub.orientation === "landscape" ? w >= h : h > w
+  }
+
   function selectTab(value) {
     if (value === "wallpaper") hub.openWallpaperTab()
     else {
@@ -121,6 +166,7 @@ Rectangle {
   function setSource(src) {
     if (hub.source === src) return
     hub.source = src
+    Settings.setWallpaperSource(src)
     hub.results = []
     hub.notice = ""
     if (searchProc.running) hub.restartAfterLoad = true
@@ -151,7 +197,7 @@ Rectangle {
     hub.notice = ""
     hub.restartAfterLoad = false
     const q = String(text ?? "").trim()
-    const key = hub.source + "|" + hub.sort + "|" + q.toLowerCase()
+    const key = hub.source + "|" + hub.sort + "|" + hub.orientation + "|" + q.toLowerCase()
 
     if (!force) {
       const hit = hub.cache[key]
@@ -207,7 +253,7 @@ Rectangle {
 
   function buildLocalResults(text) {
     hub.notice = ""
-    let list = LocalWallpapers.filtered(text)
+    let list = LocalWallpapers.filtered(text).filter(it => hub.orientationMatches(it))
     if (hub.sort === "top") {
       list.sort((a, b) => (LocalWallpapers.isFavorite(b.path) ? 1 : 0) - (LocalWallpapers.isFavorite(a.path) ? 1 : 0)
         || String(a.name).localeCompare(String(b.name)))
@@ -243,13 +289,16 @@ Rectangle {
       const data = JSON.parse(text)
       if (hub.activeSource === "wallhaven") {
         const items = Array.isArray(data?.data) ? data.data : []
-        hub.results = items.map(it => ({
+        const mapped = items.map(it => ({
           id: String(it.id),
           path: it.path,
           thumb: it.thumbs?.large ?? it.thumbs?.original ?? it.thumbs?.small ?? "",
           resolution: it.resolution ?? "",
+          width: Number(String(it.resolution ?? "").split("x")[0]) || 0,
+          height: Number(String(it.resolution ?? "").split("x")[1]) || 0,
           source: "wallhaven"
         }))
+        hub.results = mapped.filter(it => hub.orientationMatches(it))
         if (hub.results.length === 0) hub.notice = "Tidak ada hasil"
         hub.storeCache(hub.pendingCacheKey, hub.notice)
       } else {
@@ -270,13 +319,16 @@ Rectangle {
           const t = String(it.thumb_350 ?? it.thumb_800 ?? it.thumb ?? it.thumb_1920 ?? "").toLowerCase()
           return !t.endsWith(".webp") && !t.endsWith(".mp4")
         })
-        hub.results = usable.map(it => ({
+        const mappedA = usable.map(it => ({
           id: String(it.content_id),
           path: it.src,
           thumb: it.thumb_350 ?? it.thumb_800 ?? it.thumb ?? it.thumb_1920 ?? "",
           resolution: (it.width ?? "?") + "x" + (it.height ?? "?"),
+          width: Number(it.width) || 0,
+          height: Number(it.height) || 0,
           source: "alphacoders"
         }))
+        hub.results = mappedA.filter(it => hub.orientationMatches(it))
         if (hub.results.length === 0) hub.notice = "Tidak ada hasil"
         hub.storeCache(hub.pendingCacheKey, hub.notice)
       }
@@ -293,23 +345,24 @@ Rectangle {
     hub.applyingId = item.id
     if (item.source === "local") {
       LocalWallpapers.currentPath = item.path
-      applyProc.exec([
-        "awww", "img", item.path,
-        "--transition-type", "grow",
-        "--transition-duration", "0.5",
-        "--transition-fps", "60"
-      ])
+      Settings.setMonitorWallpaper(hub.monitor, item.path)
+      const args = ["awww", "img"]
+      if (hub.monitor !== "all") args.push("-o", hub.monitor)
+      args.push(item.path, "--transition-type", "grow", "--transition-duration", "0.5", "--transition-fps", "60")
+      applyProc.exec(args)
       return
     }
     const ext = String(item.path).split(".").pop().toLowerCase() || "jpg"
     const prefix = item.source === "wallhaven" ? "wallhaven" : "alphacoders"
     const base = prefix + "-" + String(item.id) + "." + ext
+    Settings.setMonitorWallpaper(hub.monitor, item.path)
     applyProc.exec([
       "sh", "-c",
       'dir="$HOME/.local/share/wallpapers/online"; mkdir -p "$dir" && ' +
       'curl -fsSL --max-time 90 -o "$dir/$1" "$2" && ' +
-      'awww img "$dir/$1" --transition-type grow --transition-duration 0.5 --transition-fps 60',
-      "sh", base, item.path
+      'if [ "$3" = "all" ]; then awww img "$dir/$1" --transition-type grow --transition-duration 0.5 --transition-fps 60; ' +
+      'else awww img -o "$3" "$dir/$1" --transition-type grow --transition-duration 0.5 --transition-fps 60; fi',
+      "sh", base, item.path, hub.monitor
     ])
   }
 
@@ -317,6 +370,12 @@ Rectangle {
     if (Theme.matugenMode === mode) return
     Theme.matugenMode = mode
     Theme.refreshPalette()
+  }
+
+  function setSort(value) {
+    if (hub.sort === value) return
+    hub.sort = value
+    Settings.setWallpaperSort(value)
   }
 
   function setScheme(type) {
@@ -365,6 +424,29 @@ Rectangle {
         hub.notice = "Gagal menerapkan wallpaper"
       }
       hub.applyingId = ""
+    }
+  }
+
+  Process {
+    id: colorProbeProc
+    command: ["sh", "-c", "command -v hyprpicker >/dev/null 2>&1 && echo yes || echo no"]
+    stdout: StdioCollector {
+      onStreamFinished: hub.colorPickerAvailable = text.trim() === "yes"
+    }
+  }
+
+  Process {
+    id: colorProc
+    command: ["hyprpicker", "-l"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const m = text.trim().match(/#[0-9a-fA-F]{6}/)
+        if (m) {
+          const hex = m[0].toLowerCase()
+          Settings.addColor(hex)
+          hub.copyColor(hex)
+        }
+      }
     }
   }
 
@@ -586,6 +668,35 @@ Rectangle {
                         active: Notifier.dnd
                         tooltip: "Do Not Disturb: " + (Notifier.dnd ? "Ya (klik untuk matikan)" : "Tidak (klik untuk aktifkan)")
                         onClicked: Notifier.toggleDnd()
+                      }
+
+                      IconChip {
+                        icon: "coffee"
+                        active: IdleManager.inhibited
+                        tooltip: "Tetap Terjaga: " + (IdleManager.inhibited ? "Ya (klik untuk normal)" : "Tidak (klik untuk cegah idle)")
+                        onClicked: IdleManager.toggleInhibit()
+                      }
+
+                      IconChip {
+                        visible: Recorder.available
+                        icon: Recorder.recording ? "stop_circle" : "videocam"
+                        active: Recorder.recording
+                        tooltip: Recorder.recording ? "Hentikan rekaman layar" : "Rekam layar penuh (wf-recorder)"
+                        onClicked: Recorder.toggleFull()
+                      }
+
+                      IconChip {
+                        visible: Recorder.available && Recorder.slurpAvailable && !Recorder.recording
+                        icon: "crop_free"
+                        tooltip: "Rekam area layar (slurp + wf-recorder)"
+                        onClicked: Recorder.startRegion()
+                      }
+
+                      IconChip {
+                        visible: hub.colorPickerAvailable
+                        icon: "colorize"
+                        tooltip: "Ambil warna dari layar (hyprpicker)"
+                        onClicked: hub.pickColor()
                       }
 
                       Repeater {
@@ -810,6 +921,69 @@ Rectangle {
                       onClicked: hub.toggleAuto()
                     }
                   }
+
+                  Text {
+                    visible: (Settings.colorHistory ?? []).length > 0
+                    text: "Warna terakhir"
+                    color: Theme.dim
+                    font.pixelSize: 10
+                  }
+
+                  Flow {
+                    visible: (Settings.colorHistory ?? []).length > 0
+                    width: parent.width
+                    spacing: 6
+
+                    Repeater {
+                      model: Settings.colorHistory ?? []
+
+                      Rectangle {
+                        id: colorSwatch
+                        required property string modelData
+                        width: swatchRow.implicitWidth + 18
+                        height: 26
+                        radius: 13
+                        color: swatchMouse.containsMouse
+                          ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.10)
+                          : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55)
+                        border.width: 1
+                        border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.06)
+
+                        Row {
+                          id: swatchRow
+                          anchors.centerIn: parent
+                          spacing: 6
+
+                          Rectangle {
+                            width: 14; height: 14; radius: 7
+                            color: colorSwatch.modelData
+                            border.width: 1
+                            border.color: Qt.rgba(1, 1, 1, 0.25)
+                          }
+
+                          Text {
+                            text: colorSwatch.modelData
+                            color: Theme.fg
+                            font.pixelSize: 10
+                          }
+                        }
+
+                        MouseArea {
+                          id: swatchMouse
+                          anchors.fill: parent
+                          hoverEnabled: true
+                          cursorShape: Qt.PointingHandCursor
+                          onClicked: hub.copyColor(colorSwatch.modelData)
+                        }
+
+                        HoverTip {
+                          anchorItem: colorSwatch
+                          text: "Salin " + colorSwatch.modelData
+                          visible: swatchMouse.containsMouse
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -840,6 +1014,23 @@ Rectangle {
                       text: modelData.label
                       active: hub.source === modelData.value
                       onClicked: hub.setSource(modelData.value)
+                    }
+                  }
+                }
+
+                Text { text: "Monitor"; color: Theme.dim; font.pixelSize: 10 }
+
+                Flow {
+                  width: parent.width
+                  spacing: 6
+
+                  Repeater {
+                    model: hub.monitorChoices
+                    PanelChip {
+                      required property string modelData
+                      text: modelData === "all" ? "Semua" : modelData
+                      active: hub.monitor === modelData
+                      onClicked: hub.setMonitor(modelData)
                     }
                   }
                 }
@@ -896,9 +1087,26 @@ Rectangle {
                       text: modelData.label
                       active: hub.sort === modelData.value
                       onClicked: {
-                        hub.sort = modelData.value
+                        hub.setSort(modelData.value)
                         hub.search(queryInput.text)
                       }
+                    }
+                  }
+                }
+
+                Text { text: "Orientasi"; color: Theme.dim; font.pixelSize: 10 }
+
+                Flow {
+                  width: parent.width
+                  spacing: 6
+
+                  Repeater {
+                    model: [{ label: "Semua", value: "all" }, { label: "Lanskap", value: "landscape" }, { label: "Portrait", value: "portrait" }]
+                    PanelChip {
+                      required property var modelData
+                      text: modelData.label
+                      active: hub.orientation === modelData.value
+                      onClicked: hub.setOrientation(modelData.value)
                     }
                   }
                 }
@@ -927,7 +1135,7 @@ Rectangle {
                 PanelChip {
                   text: "Mati"
                   active: !LocalWallpapers.slideshowEnabled
-                  onClicked: LocalWallpapers.slideshowEnabled = false
+                  onClicked: Settings.setSlideshow(false, LocalWallpapers.slideshowMinutes)
                 }
 
                 Repeater {
@@ -936,10 +1144,7 @@ Rectangle {
                     required property int modelData
                     text: modelData + " menit"
                     active: LocalWallpapers.slideshowEnabled && LocalWallpapers.slideshowMinutes === modelData
-                    onClicked: {
-                      LocalWallpapers.slideshowMinutes = modelData
-                      LocalWallpapers.slideshowEnabled = true
-                    }
+                    onClicked: Settings.setSlideshow(true, modelData)
                   }
                 }
               }

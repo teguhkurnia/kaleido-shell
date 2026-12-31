@@ -1,27 +1,33 @@
 # Kaleido-Shell
 
-Konfigurasi [Quickshell](https://quickshell.org) pribadi untuk Arch Linux + Hyprland (Wayland): topbar, panel kontrol serba-guna, notifikasi, launcher, lock screen, OSD, dan palet warna yang mengikuti wallpaper.
+Konfigurasi [Quickshell](https://quickshell.org) pribadi untuk Arch Linux + Hyprland (Wayland): topbar, panel kontrol serba-guna, notifikasi, launcher, lock screen, OSD, polkit dialog, idle management, dan palet warna yang mengikuti wallpaper.
 
 ![Tampilan desktop bersih](screenshot.png)
 
 ## Fitur
 
-- **Topbar (per layar)** — tombol pusat kontrol (`auto_awesome`), judul jendela aktif, 10 pill workspace dengan ikon aplikasi (klik untuk fokus), pill jam (klik membuka kalender), pill status, dan tombol daya.
+- **Topbar (per layar)** — tombol pusat kontrol (`auto_awesome`), judul jendela aktif, 10 pill workspace dengan ikon aplikasi (klik untuk fokus), pill jam (klik membuka kalender + cuaca + pengingat + timer), pill status, indikator privasi (mikrofon/kamera/berbagi layar), indikator rekam layar, indikator Tetap Terjaga, dan tombol daya.
 - **Pill status** — kecepatan internet, media, CPU/RAM (klik membuka btop), volume & mikrofon (mute/scroll, klik kanan pavucontrol), kecerahan (scroll + OSD; hanya jika backlight ada), indikator LAN, dan baterai (hanya laptop; peringatan baterai lemah).
-- **System tray** — ikon StatusNotifierItem (Discord, Steam, Warp, udiskie, dll.) di kanan bar monitor utama (disembunyikan di monitor sekunder): hover menampilkan tooltip (judul/deskripsi SNI), klik kiri aktivasi, klik tengah aksi sekunder, scroll diteruskan ke aplikasi, klik kanan membuka menu konteks kustom (checkbox/radio, submenu inline dengan chevron beranimasi saat buka/tutup); `Esc` atau klik di luar menutup menu.
+- **System tray** — ikon StatusNotifierItem (Discord, Steam, Warp, udiskie, dll.) di kanan bar monitor utama (disembunyikan di monitor sekunder): hover menampilkan tooltip, klik kiri aktivasi, klik tengah aksi sekunder, scroll diteruskan ke aplikasi, klik kanan membuka menu konteks kustom (checkbox/radio, submenu inline dengan chevron beranimasi); `Esc` atau klik di luar menutup menu.
 - **Popup media** — klik pill media membuka kartu di bawah pill: artwork, judul/artis/album, progress bar (klik untuk seek bila didukung), kontrol sebelumnya/putar-jeda/berikutnya.
-- **Kalender** — klik pill jam membuka kalender bulanan (nama bulan Indonesia, hari ini di-highlight, navigasi bulan dengan tombol atau panah kiri/kanan, `Esc`/klik luar menutup).
-- **Pusat Kontrol** — modal kiri selebar 30% layar dengan desain kartu bertumpuk dan tiga tab segmented (ikon + tooltip): `Utama`, `Wallpaper`, `Sistem`, dengan judul halaman + tombol tutup. Aksi/navigasi memprioritaskan ikon + tooltip; pilihan bernama (skema warna, sumber/urutan wallpaper, nama audio, profil daya) berupa chip teks; mode gelap/terang memakai ikon bulan/matahari:
-  - `Utama`: kartu **Cepat** (DND, Terminal, Mixer, Kunci, slider volume, indikator baterai bila laptop), **Notifikasi** (chip DND otomatis 22:00–07:00, bersihkan, mute per aplikasi, riwayat live + tersimpan), dan **Tampilan** (mode bulan/matahari, chip jadwal tema 06:00–18:00, skema matugen Tonal Spot/Content/Expressive/Fidelity/Fruit Salad/Monochrome/Neutral/Rainbow, tombol penuh `Ikuti wallpaper`).
-  - `Wallpaper`: kartu **Sumber** (Lokal default, Wallhaven, Alpha Coders + pencarian), **Urutan** (Teratas/Terbaru/Acak), grid thumbnail 2 kolom dengan favorit bintang (untuk lokal), kartu **Slideshow lokal** (Mati/5/15/60 menit), cache online 10 menit, dan pemasangan via `awww img`.
-  - `Sistem`: kartu **Output audio**, **Input audio**, **Jaringan dan Bluetooth** (hanya tampil jika perangkat/adaptor ada), **Profil daya** (Performa/Seimbang/Hemat via `powerprofilesctl`), **Ringkasan** (uptime/load/suhu + meter RAM/Disk/Baterai), dan **Proses teratas** dengan bar pemakaian.
-- **Palet otomatis & tema aplikasi** — warna diambil dari wallpaper lewat `awww query --json` + `matugen` (2 detik, dideduplikasi), lalu `bg`/`card`/`fg`/`dim` di-tint dengan warna sumber wallpaper; bisa diubah ke mode terang atau skema lain dari Pusat Kontrol. Matugen juga menulis tema **kitty**, **btop**, **rofi**, **Hyprland** (border, dengan `hyprctl reload`), dan **starship** lewat template di `~/.config/matugen/config.toml` (warna mengikuti mode terang/gelap).
-- **Notifikasi** — server notifikasi Quickshell (`org.freedesktop.Notifications`) menggantikan swaync/dunst: popup kanan atas, riwayat persisten (`~/.local/state/quickshell/notifier-state.json`), DND + jadwal otomatis, mute per aplikasi, tombol aksi, timeout critical/normal/low.
-- **Launcher & picker** — aplikasi (`DesktopEntries`), clipboard (`cliphist`), emoji (data gemoji/oh-my-zsh), **kalkulator/konversi** (`=` atau ekspresi matematika via `qalc`), dan **window switcher** (`SUPER + Tab`) dalam satu overlay pencarian dengan keyboard.
+- **Kalender, cuaca, pengingat & timer** — klik pill jam membuka kalender bulanan Indonesia dengan pemilihan tanggal, cuaca ringkas dari `wttr.in` (cache 30 menit), pengingat per tanggal/jam (notifikasi `notify-send` saat jatuh tempo, tersimpan di settings), dan timer 5/15/30 menit dengan hitung mundur + notifikasi; `Esc`/klik luar menutup.
+- **Pusat Kontrol** — modal kiri selebar 30% layar dengan desain kartu bertumpuk dan tiga tab segmented (ikon + tooltip): `Utama`, `Wallpaper`, `Sistem`:
+  - `Utama`: kartu **Cepat** (DND, Tetap Terjaga/coffee, rekam layar penuh/area bila `wf-recorder` ada, ambil warna dengan `hyprpicker`, Terminal, Mixer, Kunci, slider volume, baterai bila laptop), **Notifikasi** (DND otomatis 22:00–07:00, bersihkan, mute per aplikasi, riwayat live + tersimpan), dan **Tampilan** (mode bulan/matahari, jadwal tema 06:00–18:00, skema matugen, `Ikuti wallpaper`, serta riwayat warna terakhir yang bisa diklik untuk menyalin hex).
+  - `Wallpaper`: kartu **Sumber** (Lokal default, Wallhaven, Alpha Coders + pencarian), **Monitor & orientasi** (semua/monitor tertentu, Lanskap/Portrait/Semua), **Urutan** (Teratas/Terbaru/Acak), grid thumbnail 2 kolom dengan favorit bintang (lokal), **Slideshow lokal** (Mati/5/15/60 menit), apply per monitor via `awww img -o`, cache online 10 menit.
+  - `Sistem`: kartu **Output audio**, **Input audio**, **Volume per aplikasi** (stream PipeWire aktif dengan slider & mute), **Jaringan dan Bluetooth** (hanya tampil jika perangkat/adaptor ada), **Profil daya** (bila `powerprofilesctl` mendukung >1 profil), **Night light** (bila `hyprsunset` ada: toggle + jadwal), **Ringkasan** (uptime/load/suhu + meter RAM/Disk/Baterai), dan **Proses teratas**.
+- **Pengaturan persisten** — `Settings.qml` menyimpan `~/.config/quickshell/settings.json`: jadwal tema, DND otomatis, konfigurasi wallpaper (sumber, urutan, slideshow, monitor, orientasi, wallpaper per-monitor), night light, idle, jadwal pengingat, timer, dan riwayat warna. Perubahan dari UI langsung tersimpan.
+- **Idle & kunci otomatis** — `IdleManager.qml` memakai `IdleMonitor`: redup layar (overlay click-through) → kunci via IPC → tidur (`systemctl suspend`), menghormati inhibitor; tombol kopi / `IdleInhibitor` bar menyalakan "Tetap Terjaga".
+- **Night light (opsional)** — `NightLight.qml` memakai `hyprsunset` dengan suhu 4000K dan jadwal dari Settings; seluruh kartu disembunyikan jika `hyprsunset` tidak terpasang.
+- **Rekam layar & indikator privasi (opsional)** — `Recorder.qml` merekam layar penuh atau area (`slurp`) via `wf-recorder` ke `~/Videos/kaleido-rec-*.mp4`; tombol hanya tampil jika `wf-recorder` ada. `PrivacyIndicator.qml` menampilkan ikon mic/kamera/berbagi layar dengan `PwObjectTracker` untuk stream aktif.
+- **Dialog polkit** — `PolkitDialog.qml` menjadi agen autentikasi polkit bergaya Kaleido-Shell (Overlay, `WlrKeyboardFocus.Exclusive`, `Enter` kirim, `Esc`/klik luar batal).
+- **Palet otomatis & tema aplikasi** — warna diambil dari wallpaper lewat `awww query --json` + `matugen` (2 detik, dideduplikasi), lalu `bg`/`card`/`fg`/`dim` di-tint dengan warna sumber; mode terang/skema bisa diubah dari Pusat Kontrol. Matugen menulis tema **kitty**, **btop**, **rofi**, **Hyprland** (border, dengan `hyprctl reload`), dan **starship**.
+- **Notifikasi** — server notifikasi Quickshell (`org.freedesktop.Notifications`) menggantikan swaync/dunst: popup kanan atas, riwayat persisten (`~/.local/state/quickshell/notifier-state.json`), DND + jadwal otomatis, mute per aplikasi, tombol aksi, timeout critical/normal/low; notifikasi yang di-emit ulang saat reload tidak terduplikasi di riwayat.
+- **Launcher & picker** — aplikasi (`DesktopEntries`), clipboard (`cliphist`), emoji (data gemoji/oh-my-zsh), kalkulator/konversi (`=` atau ekspresi matematika via `qalc`), dan window switcher (`SUPER + Tab`) dalam satu overlay pencarian dengan keyboard.
 - **Pusat daya** — modal konfirmasi untuk Kunci, Logout, Tidur, Restart, Matikan.
 - **Kunci layar** — `WlSessionLock` (ext-session-lock-v1) + PAM (`/etc/pam.d/login`), wallpaper + jam + input sandi dengan spinner, menggantikan hyprlock.
-- **Login boot (opsional, greetd)** — `Greeter.qml` adalah greeter Quickshell berbasis `Quickshell.Services.Greetd` (dijalankan greetd di dalam `cage`, bukan SDDM); tampil sebelum sesi Hyprland dimulai. Pemasangan lewat wizard `~/.local/bin/setup-kaleido-greetd.sh` (butuh sudo).
+- **Login boot (opsional, greetd)** — `Greeter.qml` adalah greeter Quickshell berbasis `Quickshell.Services.Greetd` (dijalankan greetd di dalam `cage`, bukan SDDM); pemasangan lewat wizard `~/.local/bin/setup-kaleido-greetd.sh` (butuh sudo).
 - **Volume OSD** dan **Desktop clock** di sudut kanan atas.
+- **Cek kompatibilitas Qt** — wrapper startup `~/.local/bin/kaleido-quickshell.sh` menjalankan `qs --private-check-compat` hanya saat versi Qt berubah, menulis `~/.local/state/quickshell/qs-compat-check.log`, dan memberi notifikasi peringatan bila Quickshell perlu di-rebuild.
 
 ## Keybinding (Hyprland)
 
@@ -57,7 +63,8 @@ qs ipc call notif clear
 ## Kebutuhan
 
 - **Runtime**: Quickshell 0.3.2+, Qt 6 QML, Hyprland pada Wayland, `lua` config Hyprland (`hl.dsp.focus` dipakai untuk pill workspace).
-- **Alat eksternal**: `awww` (+ `awww-daemon`), `matugen`, `curl`, `cliphist` + `wl-copy`/`wl-paste`, `brightnessctl`, `kitty`, `btop`, `pavucontrol`, `hypridle`, `notify-send` (libnotify), `jq`; opsional sesuai dukungan perangkat: `qalc` (kalkulator/konversi), `sensors` (suhu), `powerprofilesctl` (profil daya), `wl-copy` (salin hasil). Wi-Fi/Bluetooth/baterai otomatis disembunyikan bila tidak ada perangkat/adapter.
+- **Alat eksternal wajib**: `awww` (+ `awww-daemon`), `matugen`, `curl`, `cliphist` + `wl-copy`/`wl-paste`, `brightnessctl`, `kitty`, `btop`, `pavucontrol`, `notify-send` (libnotify), `jq`, ImageMagick (`identify` untuk dimensi wallpaper lokal), `lua`? (tidak; config), `wl-copy`.
+- **Opsional sesuai fitur/perangkat**: `qalc` (kalkulator), `sensors` (suhu), `powerprofilesctl` (profil daya), `hyprpicker` (ambil warna), `hyprsunset` (night light), `wf-recorder` (+ `slurp` untuk area, `fuser` untuk deteksi kamera), `polkit` agent. Wi-Fi/Bluetooth/baterai otomatis disembunyikan bila tidak ada perangkat/adapter.
 - **Font**: `Material Symbols Rounded` dan font emoji (Noto Color Emoji).
 - **Greeter boot (opsional)**: `greetd` + `cage`; sesi Hyprland dijalankan via `uwsm start -e -D Hyprland hyprland.desktop`.
 - **Lainnya**: layanan PAM `/etc/pam.d/login`; data emoji dari `/usr/share/oh-my-zsh/plugins/emoji/gemoji_db.json` (fallback CSV rofimoji).
@@ -65,35 +72,39 @@ qs ipc call notif clear
 ## Pemasangan
 
 1. Letakkan folder ini di `~/.config/quickshell` (konfigurasi `default` Quickshell).
-2. Jalankan `qs` di sesi Hyprland. Konfigurasi auto-reload saat file QML disimpan.
+2. Jalankan shell lewat wrapper agar cek kompatibilitas Qt berjalan:
+   ```bash
+   ~/.local/bin/kaleido-quickshell.sh -n
+   ```
+   Skrip ini memanggil `qs --private-check-compat` hanya ketika versi Qt berubah, lalu menjalankan `qs`. Konfigurasi auto-reload saat file QML disimpan.
 3. Daftarkan keybinding/IPC di konfigurasi Hyprland, mis.:
    ```lua
    hl.bind("SUPER + A", hl.dsp.exec_cmd("qs ipc call ui launcher"))
    hl.bind("SUPER + V", hl.dsp.exec_cmd("qs ipc call ui clipboard"))
    hl.bind("SUPER + code:60", hl.dsp.exec_cmd("qs ipc call ui emoji"))
+   hl.bind("SUPER + Tab", hl.dsp.exec_cmd("qs ipc call ui windows"))
    hl.bind("SUPER + X", hl.dsp.exec_cmd("qs ipc call ui power"))
    hl.bind("SUPER + L", hl.dsp.exec_cmd("qs ipc call ui lock"))
    hl.bind("SUPER + N", hl.dsp.exec_cmd("qs ipc call notif togglePanel"))
    ```
-   dan di `hypridle.conf`:
-   ```
-   lock_cmd = pidof qs >/dev/null && qs ipc call ui lock
-   ```
    Autostart Quickshell di `~/.config/hypr/default/autostart.lua` (di dalam `hl.on("hyprland.start", ...)`, setelah import environment UWSM):
    ```lua
-   hl.exec_cmd([[${XDG_BIN_HOME:-$HOME/bin}/uwsm-launcher.sh -t service -s s qs -n]])
+   hl.exec_cmd([[${XDG_BIN_HOME:-$HOME/bin}/uwsm-launcher.sh -t service -s s ${XDG_BIN_HOME:-$HOME/bin}/kaleido-quickshell.sh -n]])
    ```
    (`-n` mencegah instance ganda bila Quickshell sudah berjalan.)
 4. Pastikan tidak ada daemon notifikasi lain yang berjalan (swaync/dunst) karena Quickshell mengambil alih `org.freedesktop.Notifications`.
 5. Untuk picker clipboard, jalankan `wl-paste --watch cliphist store` (biasanya di autostart Hyprland).
-6. Sinkronisasi tema **kitty**, **btop**, **rofi**, **Hyprland**, dan **starship** memakai template matugen: `~/.config/matugen/config.toml` merujuk `~/.config/matugen/templates/{kitty.conf,btop.theme,rofi.rasi,hypr-colors.lua,starship.toml}` dan menulis `~/.config/kitty/themes/kaleido.conf`, `~/.config/btop/themes/kaleido.theme`, `~/.config/rofi/theme.rasi`, `~/.config/hypr/default/kaleido-colors.lua`, serta `~/.config/starship.toml` setiap palet berubah; `~/.config/hypr/hyprland.lua` harus memuat `require("default/kaleido-colors")` setelah `appearance`. Jangan edit file hasil generate; pastikan `~/.config/kitty/kitty.conf` memuat `include ./themes/kaleido.conf` dan `~/.config/btop/btop.conf` memakai `color_theme = "/home/teguh/.config/btop/themes/kaleido.theme"`. Binding `SUPER + Tab` untuk window switcher ditambahkan di `~/.config/hypr/default/keybindings.lua`.
-7. State persisten (riwayat notifikasi + mute per aplikasi + DND otomatis, favorit wallpaper lokal) disimpan di `~/.local/state/quickshell/{notifier-state.json,wallpaper-favorites.json}` dan dibuat otomatis saat dipakai.
+6. Sinkronisasi tema **kitty**, **btop**, **rofi**, **Hyprland**, dan **starship** memakai template matugen: `~/.config/matugen/config.toml` merujuk `~/.config/matugen/templates/{kitty.conf,btop.theme,rofi.rasi,hypr-colors.lua,starship.toml}` dan menulis `~/.config/kitty/themes/kaleido.conf`, `~/.config/btop/themes/kaleido.theme`, `~/.config/rofi/theme.rasi`, `~/.config/hypr/default/kaleido-colors.lua`, serta `~/.config/starship.toml` setiap palet berubah; `~/.config/hypr/hyprland.lua` harus memuat `require("default/kaleido-colors")` setelah `appearance`. Jangan edit file hasil generate; pastikan `~/.config/kitty/kitty.conf` memuat `include ./themes/kaleido.conf` dan `~/.config/btop/btop.conf` memakai `color_theme = "/home/teguh/.config/btop/themes/kaleido.theme"` (path absolut; sesuaikan user).
+7. State persisten:
+   - `~/.config/quickshell/settings.json` — pengaturan UI (tema, DND, wallpaper, night light, idle, pengingat, timer, riwayat warna). File ini dibuat otomatis; jangan dianggap sumber kebenaran manual saat shell berjalan.
+   - `~/.local/state/quickshell/{notifier-state.json,wallpaper-favorites.json,last-qt-version,qs-compat-check.log}` — riwayat notifikasi/mute, favorit wallpaper, versi Qt terakhir, log cek kompatibilitas.
 8. Untuk memakai **greetd + greeter Quickshell** sebagai layar login boot (menggantikan SDDM), jalankan di terminal:
    ```bash
    ~/.local/bin/setup-kaleido-greetd.sh
    ```
    Wizard memasang `greetd` + `cage`, menyalin `Greeter.qml` ke `/usr/local/share/kaleido-greeter/shell.qml`, menulis `/etc/greetd/config.toml`, lalu menukar `display-manager.service` dari SDDM ke greetd. Sesi yang sedang berjalan tidak dihentikan; reboot manual setelah selesai.
    Rollback bila login greetd bermasalah (dari TTY `Ctrl+Alt+F2`): `sudo systemctl disable greetd.service`, `sudo systemctl enable sddm.service`, lalu `sudo reboot`.
+9. Jika `kaleido-quickshell.sh` melaporkan peringatan kompatibilitas Qt (mis. Quickshell dibangun untuk Qt 6.12.0 tetapi sistem 6.12.1), rebuild paket Quickshell dari AUR setelah pembaruan Qt; log detail ada di `~/.local/state/quickshell/qs-compat-check.log`.
 
 ### API key Alpha Coders
 
@@ -110,36 +121,41 @@ Tanpa key, pilih chip sumber **Wallhaven** di tab `Wallpaper` (tidak memerlukan 
 
 | File | Peran |
 |---|---|
-| `shell.qml` | Entry point; `Lock` global + `Variants` per layar (`Bar`, `DesktopClock`, `VolumeOsd`, `BrightnessOsd`, `NotificationPopups`, `Launcher`) |
-| `Theme.qml` | Singleton: palet, dimensi, `luaConfig`, jadwal tema, sinkronisasi awww + matugen (kitty/btop/rofi/hyprland/starship) |
+| `shell.qml` | Entry point; `Lock`, `PolkitDialog` global + `Variants` per layar (`Bar`, `DesktopClock`, `VolumeOsd`, `BrightnessOsd`, `DimOverlay`, `NotificationPopups`, `Launcher`) |
+| `Settings.qml` | Singleton pengaturan persisten (`~/.config/quickshell/settings.json`) untuk semua fitur |
+| `Theme.qml` | Singleton: palet, dimensi, `luaConfig`, jadwal tema, sinkronisasi awww + matugen |
 | `Notifier.qml` | Singleton: `NotificationServer`, riwayat live + persisten, popup, DND + DND terjadwal, mute per aplikasi, IPC `notif` |
 | `Ipc.qml` | Singleton: target IPC `ui` (`launcher`, `clipboard`, `emoji`, `windows`, `power`, `lock`) |
-| `Bar.qml` | Topbar: layout, sudut cekung, tombol pusat kontrol, judul, workspace, jam, status |
-| `StatusArea.qml` | Pill status, polling `/proc` & brightness (memicu OSD kecerahan), volume/mic, LAN, baterai + peringatan lemah (laptop); memuat `Tray` |
-| `Tray.qml`, `TrayMenu.qml`, `TrayMenuItem.qml`, `TrayTooltip.qml` | Ikon system tray (SNI, monitor utama) + tooltip + popup menu kustom (submenu inline dengan chevron beranimasi, checkbox/radio, `Esc`/klik luar) |
+| `Osd.qml`, `BrightnessOsd.qml`, `VolumeOsd.qml` | State OSD global, OSD kecerahan dan volume per layar |
+| `Bar.qml` | Topbar: layout, sudut cekung, tombol pusat kontrol, judul, workspace, jam, status, `IdleInhibitor` |
+| `StatusArea.qml` | Pill status, polling `/proc` & brightness, volume/mic, LAN, baterai; memuat `Tray`, `MediaPill`, `PowerButton`, indikator privasi/rekam/idle |
+| `Tray.qml`, `TrayMenu.qml`, `TrayMenuItem.qml`, `TrayTooltip.qml` | Ikon system tray (SNI, monitor utama) + tooltip + menu kustom |
 | `ControlCenter.qml` | Tombol `auto_awesome` + modal Pusat Kontrol (tab `Utama`, `Wallpaper`, `Sistem`) |
-| `SystemPanel.qml`, `PanelChip.qml` | Isi tab `Sistem`: audio, Wi-Fi/Bluetooth kondisional, profil daya, baterai kondisional, ringkasan sistem & proses teratas |
-| `IconChip.qml`, `HoverTip.qml` | Tombol ikon dengan tooltip (navigasi & kontrol Pusat Kontrol) dan popup tooltip ringan non-fokus |
-| `SectionCard.qml`, `MeterBar.qml` | Kartu seksi berjudul untuk layout bertumpuk Pusat Kontrol/SystemPanel dan bar meter label + progres + persentase |
-| `LocalWallpapers.qml` | Singleton: scan `~/.local/share/wallpapers`, favorit persisten, slideshow lokal, apply `awww img` |
+| `SystemPanel.qml`, `PanelChip.qml` | Isi tab `Sistem`: audio, volume per aplikasi, Wi-Fi/Bluetooth kondisional, profil daya, night light, baterai, ringkasan & proses |
+| `IconChip.qml`, `HoverTip.qml` | Tombol ikon dengan tooltip dan popup tooltip ringan non-fokus |
+| `SectionCard.qml`, `MeterBar.qml` | Kartu seksi berjudul dan bar meter label + progres + persentase |
+| `LocalWallpapers.qml` | Singleton: scan wallpaper lokal (dimensi via `identify`), favorit persisten, slideshow |
 | `Launcher.qml` | Overlay launcher aplikasi / clipboard / emoji / kalkulator-konversi (`qalc`) / window switcher |
-| `Osd.qml`, `BrightnessOsd.qml` | State OSD global + Overlay OSD kecerahan per layar |
-| `SavedNotificationCard.qml` | Kartu riwayat notifikasi tersimpan (setelah restart/reload) |
-| `ClockPill.qml` | Pill jam + popup kalender |
+| `ClockPill.qml` | Pill jam + popup kalender, cuaca, pengingat, timer |
+| `Weather.qml`, `Reminders.qml` | Singleton cuaca (`wttr.in`) dan pengingat/timer (notifikasi `notify-send`) |
+| `IdleManager.qml`, `DimOverlay.qml` | Manajemen idle (redup/kunci/tidur) dan overlay redup click-through |
+| `NightLight.qml` | Night light via `hyprsunset` (otomatis hilang bila tidak terpasang) |
+| `Recorder.qml`, `RecorderIndicator.qml`, `PrivacyIndicator.qml` | Rekam layar opsional (`wf-recorder`), indikator rekam, dan indikator privasi |
+| `PolkitDialog.qml` | Dialog autentikasi polkit bergaya Kaleido-Shell |
 | `MediaPill.qml` | Pill media + popup artwork & kontrol MPRIS |
+| `SavedNotificationCard.qml`, `NotificationPopups.qml`, `NotificationCard.qml` | Riwayat notifikasi tersimpan, popup notifikasi dan kartunya |
 | `PowerButton.qml` | Modal pusat daya |
 | `Lock.qml` | Kunci layar (ext-session-lock + PAM) |
 | `Greeter.qml` | Greeter login boot greetd (`FloatingWindow` + `Quickshell.Services.Greetd`); dijalankan di dalam cage, tidak di-instantiate oleh `shell.qml` |
-| `NotificationPopups.qml`, `NotificationCard.qml` | Popup notifikasi dan kartunya |
-| `VolumeOsd.qml`, `DesktopClock.qml` | OSD volume dan jam desktop |
-| `Workspaces.qml`, `Pill.qml`, `BarIcon.qml`, `BarLabel.qml` | Pill workspace dan komponen kecil bar |
+| `DesktopClock.qml`, `Workspaces.qml`, `Pill.qml`, `BarIcon.qml`, `BarLabel.qml` | Jam desktop, pill workspace dan komponen kecil bar |
 
 Panduan pengembangan/AI ada di [`AGENTS.md`](AGENTS.md).
 
 ## Catatan
 
 - **Jangan edit file QML atau menjalankan `qs kill` saat layar terkunci**: dengan ext-session-lock, klien lock yang mati tanpa `locked = false` membuat sesi tetap terkunci.
-- Fitur yang tidak didukung perangkat otomatis disembunyikan: Wi-Fi tanpa perangkat Wi-Fi, Bluetooth tanpa adapter, baterai di desktop, OSD kecerahan tanpa backlight, suhu tanpa `sensors`, profil daya tanpa `powerprofilesctl`.
+- Fitur yang tidak didukung perangkat otomatis disembunyikan: Wi-Fi tanpa perangkat Wi-Fi, Bluetooth tanpa adapter, baterai di desktop, OSD kecerahan tanpa backlight, suhu tanpa `sensors`, profil daya tanpa `powerprofilesctl`, night light tanpa `hyprsunset`, rekam layar tanpa `wf-recorder`, ambil warna tanpa `hyprpicker`.
+- `settings.json` adalah state runtime yang ditulis shell; jangan edit saat shell berjalan (perubahan akan ditimpa). Ubah lewat UI atau hentikan shell dulu.
 - Perubahan palet/notifikasi/lock dapat diverifikasi lewat `qs log -t 50` (auto-reload) dan `qs ipc show`.
 - Pemeriksaan statis:
   ```bash

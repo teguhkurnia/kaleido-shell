@@ -12,7 +12,7 @@ Singleton {
   // Sinkronisasi warna otomatis dari wallpaper (awww + matugen)
   // matugen juga menulis tema kitty/btop/rofi/hyprland/starship lewat ~/.config/matugen/config.toml
   property bool autoWallpaperPalette: true
-  property bool autoThemeSchedule: false
+  readonly property bool autoThemeSchedule: Settings.themeAutoSchedule
   property string matugenMode: "dark"
   property string matugenType: "scheme-tonal-spot"
   property string lastSourceKey: ""
@@ -94,15 +94,20 @@ Singleton {
   function applyScheduledTheme() {
     if (!theme.autoThemeSchedule) return
     const hour = new Date().getHours()
-    const target = (hour >= 6 && hour < 18) ? "light" : "dark"
+    const lightStart = Settings.themeLightStart
+    const darkStart = Settings.themeDarkStart
+    const day = lightStart <= darkStart
+      ? (hour >= lightStart && hour < darkStart)
+      : (hour >= lightStart || hour < darkStart)
+    const target = day ? "light" : "dark"
     if (theme.matugenMode === target) return
     theme.matugenMode = target
     theme.refreshPalette()
   }
 
   function setAutoThemeSchedule(enabled) {
-    theme.autoThemeSchedule = !!enabled
-    if (theme.autoThemeSchedule) theme.applyScheduledTheme()
+    Settings.setThemeSchedule(enabled)
+    if (enabled) theme.applyScheduledTheme()
   }
 
   function updateFromAwww(jsonText) {
