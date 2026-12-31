@@ -66,6 +66,7 @@ qs ipc call notif clear
 ## Kebutuhan
 
 - **Runtime**: Quickshell 0.3.2+, Qt 6 QML, Hyprland pada Wayland, `lua` config Hyprland (`hl.dsp.focus` dipakai untuk pill workspace).
+- **Lokasi cuaca (di luar repo)**: buat `~/.config/kaleido-weather.json` berisi `{"name":"<nama lokasi>","query":"<lat>,<lon>"}`; jika tidak ada, `wttr.in` memakai deteksi otomatis. Koordinat tidak disimpan di repo.
 - **Alat eksternal wajib**: `awww` (+ `awww-daemon`), `matugen`, `curl`, `cliphist` + `wl-copy`/`wl-paste`, `brightnessctl`, `kitty`, `btop`, `pavucontrol`, `notify-send` (libnotify), `jq`, ImageMagick (`identify` untuk dimensi wallpaper lokal), `lua`? (tidak; config), `wl-copy`.
 - **Opsional sesuai fitur/perangkat**: `qalc` (kalkulator), `sensors` (suhu), `powerprofilesctl` (profil daya), `hyprpicker` (ambil warna), `hyprsunset` (night light), `wf-recorder` (+ `slurp` untuk area, `fuser` untuk deteksi kamera), `polkit` agent, **QuickShell-Shot** (terintegrasi di `quickshell-shot/`: `shell.qml`, `shot/`, `bin/qsua-shot`, helper `quickshell-shot-open.sh`; tombol kamera hanya tampil bila terpasang). Wi-Fi/Bluetooth/baterai otomatis disembunyikan bila tidak ada perangkat/adapter.
 - **Font**: `Material Symbols Rounded` dan font emoji (Noto Color Emoji).

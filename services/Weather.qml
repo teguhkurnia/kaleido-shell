@@ -6,18 +6,37 @@ import QtQuick
 // Cuaca ringkas untuk popup kalender (wttr.in, tanpa API key)
 Singleton {
   id: weather
-  readonly property string locationName: "Rancamulya"
-  readonly property string locationQuery: "-7.0038,107.5928"
+  readonly property string configPath: (Quickshell.env("HOME") ?? "") + "/.config/kaleido-weather.json"
+  property string locationName: ""
+  property string locationQuery: ""
   property string text: ""
   property string forecast: ""
   property bool loading: false
   property double updatedAt: 0
 
-  Component.onCompleted: refresh()
+  Component.onCompleted: configProc.running = true
 
-  function refresh() {
+  Process {
+    id: configProc
+    command: ["sh", "-c", 'cat "$1" 2>/dev/null || true', "sh", weather.configPath]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          const d = JSON.parse(text)
+          weather.locationName = String(d?.name ?? "")
+          weather.locationQuery = String(d?.query ?? "")
+        } catch (e) {
+          weather.locationName = ""
+          weather.locationQuery = ""
+        }
+        weather.refresh(true)
+      }
+    }
+  }
+
+  function refresh(force) {
     if (weather.loading) return
-    if (weather.text !== "" && Date.now() - weather.updatedAt < 30 * 60 * 1000) return
+    if (!force && weather.text !== "" && Date.now() - weather.updatedAt < 30 * 60 * 1000) return
     weather.loading = true
     fetchProc.running = true
   }
@@ -26,7 +45,7 @@ Singleton {
     id: fetchProc
     command: [
       "curl", "-fsSL", "--max-time", "8",
-      "https://wttr.in/" + weather.locationQuery + "?format=j1&lang=id"
+      "https://wttr.in/" + (weather.locationQuery !== "" ? weather.locationQuery : "") + "?format=j1&lang=id"
     ]
     stdout: StdioCollector {
       onStreamFinished: {
@@ -35,11 +54,13 @@ Singleton {
         try {
           const d = JSON.parse(raw)
           const cur = d.current_condition?.[0] ?? {}
+          const area = d.nearest_area?.[0]
+          const loc = weather.locationName !== "" ? weather.locationName : (area?.areaName?.[0]?.value ?? "")
           const cond = cur.weatherDesc?.[0]?.value ?? ""
           const temp = cur.temp_C ?? "?"
           const feels = cur.FeelsLikeC ?? "?"
           if (cond !== "") {
-            weather.text = weather.locationName + ": " + cond + " " + temp + "°C (terasa " + feels + "°C)"
+            weather.text = (loc !== "" ? loc + ": " : "") + cond + " " + temp + "°C (terasa " + feels + "°C)"
           }
           const days = Array.isArray(d.weather) ? d.weather.slice(0, 3) : []
           const names = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
