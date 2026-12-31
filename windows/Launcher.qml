@@ -1,5 +1,4 @@
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
@@ -10,6 +9,7 @@ PanelWindow {
   id: launcher
   property var pal: Theme
   property bool open: false
+  signal dismissRequested()
   property string mode: "apps"
   property string query: ""
   property int selected: 0
@@ -114,11 +114,6 @@ PanelWindow {
     launcher.calcFor = expr
     launcher.calcRunning = true
     calcProc.exec(["qalc", "-t", expr])
-  }
-
-  function isFocused() {
-    const focused = Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? ""
-    return (launcher.screen?.name ?? "") === focused
   }
 
   function buildResults() {
@@ -274,6 +269,7 @@ PanelWindow {
 
   function close() {
     launcher.open = false
+    launcher.dismissRequested()
   }
 
   function moveSelection(delta) {
@@ -343,30 +339,6 @@ PanelWindow {
   function copyEmoji(item) {
     launcher.close()
     copyProc.exec(["wl-copy", String(item.char)])
-  }
-
-  Connections {
-    target: Ipc
-    function onLauncherToggleRequested() {
-      if (!launcher.isFocused()) return
-      if (launcher.open && launcher.mode === "apps") launcher.close()
-      else launcher.openApps()
-    }
-    function onClipboardToggleRequested() {
-      if (!launcher.isFocused()) return
-      if (launcher.open && launcher.mode === "clipboard") launcher.close()
-      else launcher.openClipboard()
-    }
-    function onEmojiToggleRequested() {
-      if (!launcher.isFocused()) return
-      if (launcher.open && launcher.mode === "emoji") launcher.close()
-      else launcher.openEmoji()
-    }
-    function onWindowsToggleRequested() {
-      if (!launcher.isFocused()) return
-      if (launcher.open && launcher.mode === "windows") launcher.close()
-      else launcher.openWindows()
-    }
   }
 
   Timer {

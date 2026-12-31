@@ -1,26 +1,62 @@
+import Quickshell
 import QtQuick
 import "../services"
 
-// Kontrol tampilan (mode, jadwal, skema, ikuti wallpaper, riwayat warna)
+// Kontrol tampilan (mode, jadwal, skema, ikuti wallpaper, layout, riwayat warna)
 Column {
   id: root
   property var pal: Theme.resolvePalette(parent)
-  property var hub
+
+  readonly property var modes: [
+    { label: "Gelap", value: "dark", icon: "dark_mode" },
+    { label: "Terang", value: "light", icon: "light_mode" }
+  ]
+  readonly property var schemes: [
+    { label: "Tonal Spot", value: "scheme-tonal-spot" },
+    { label: "Content", value: "scheme-content" },
+    { label: "Expressive", value: "scheme-expressive" },
+    { label: "Fidelity", value: "scheme-fidelity" },
+    { label: "Fruit Salad", value: "scheme-fruit-salad" },
+    { label: "Monochrome", value: "scheme-monochrome" },
+    { label: "Neutral", value: "scheme-neutral" },
+    { label: "Rainbow", value: "scheme-rainbow" }
+  ]
 
   spacing: 8
+
+  function setMode(value) {
+    if (Theme.matugenMode === value) return
+    Theme.matugenMode = value
+    Theme.refreshPalette()
+  }
+
+  function setScheme(type) {
+    if (Theme.matugenType === type) return
+    Theme.matugenType = type
+    Theme.refreshPalette()
+  }
+
+  function toggleThemeSchedule() {
+    Theme.setAutoThemeSchedule(!Theme.autoThemeSchedule)
+  }
+
+  function toggleAuto() {
+    Theme.autoWallpaperPalette = !Theme.autoWallpaperPalette
+    if (Theme.autoWallpaperPalette) Theme.refreshPalette()
+  }
 
   Flow {
     width: parent.width
     spacing: 6
 
     Repeater {
-      model: root.hub?.modes ?? []
+      model: root.modes
       IconChip {
         required property var modelData
         icon: modelData.icon
         active: root.pal.matugenMode === modelData.value
         tooltip: "Mode palette: " + modelData.label
-        onClicked: root.hub.setMode(modelData.value)
+        onClicked: root.setMode(modelData.value)
       }
     }
 
@@ -28,7 +64,7 @@ Column {
       text: "Jadwal 06:00–18:00"
       active: root.pal.autoThemeSchedule
       tooltip: "Jadwal tema otomatis: " + (root.pal.autoThemeSchedule ? "Ya" : "Tidak")
-      onClicked: root.hub.toggleThemeSchedule()
+      onClicked: root.toggleThemeSchedule()
     }
   }
 
@@ -37,12 +73,12 @@ Column {
     spacing: 6
 
     Repeater {
-      model: root.hub?.schemes ?? []
+      model: root.schemes
       PanelChip {
         required property var modelData
         text: modelData.label
         active: root.pal.matugenType === modelData.value
-        onClicked: root.hub.setScheme(modelData.value)
+        onClicked: root.setScheme(modelData.value)
       }
     }
   }
@@ -70,7 +106,7 @@ Column {
       anchors.fill: parent
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
-      onClicked: root.hub.toggleAuto()
+      onClicked: root.toggleAuto()
     }
   }
 
@@ -149,7 +185,7 @@ Column {
           anchors.fill: parent
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onClicked: root.hub.copyColor(colorSwatch.modelData)
+          onClicked: Quickshell.execDetached(["wl-copy", String(colorSwatch.modelData)])
         }
 
         HoverTip {

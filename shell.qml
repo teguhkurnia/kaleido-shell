@@ -25,7 +25,6 @@ ShellRoot {
       KeyboardOsd { screen: scope.modelData; pal: screenPalette }
       DimOverlay { screen: scope.modelData }
       NotificationPopups { screen: scope.modelData; pal: screenPalette }
-      Launcher { screen: scope.modelData; pal: screenPalette }
     }
   }
 }

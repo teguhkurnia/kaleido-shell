@@ -12,6 +12,8 @@ PanelWindow {
   property var pal: Theme
   property bool settingsOpen: false
   property string settingsPage: "appearance"
+  property bool launcherOpen: false
+  property string launcherMode: "apps"
   readonly property bool portrait: screen.height > screen.width
   readonly property bool secondary: screen !== Quickshell.screens[0]
   readonly property bool minimal: Settings.layoutMode === "minimal"
@@ -40,12 +42,60 @@ PanelWindow {
     else bar.openSettingsWindow(page)
   }
 
+  function isFocusedScreen() {
+    const focused = Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? ""
+    return (bar.screen?.name ?? "") === focused
+  }
+
+  function applyLauncherMode() {
+    const item = launcherLoader.item
+    if (!item) return
+    switch (bar.launcherMode) {
+    case "clipboard": item.openClipboard(); break
+    case "emoji": item.openEmoji(); break
+    case "windows": item.openWindows(); break
+    default: item.openApps(); break
+    }
+  }
+
+  function openLauncher(mode) {
+    bar.launcherMode = mode || "apps"
+    if (!bar.launcherOpen) bar.launcherOpen = true
+    else bar.applyLauncherMode()
+  }
+
+  function closeLauncher() {
+    if (launcherLoader.item) launcherLoader.item.close()
+    else bar.launcherOpen = false
+  }
+
+  function toggleLauncher(mode) {
+    const m = mode || "apps"
+    if (bar.launcherOpen && bar.launcherMode === m) bar.closeLauncher()
+    else bar.openLauncher(m)
+  }
+
   Connections {
     target: Ipc
     function onSettingsToggleRequested() {
-      const focused = Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? ""
-      if ((bar.screen?.name ?? "") !== focused) return
+      if (!bar.isFocusedScreen()) return
       bar.toggleSettingsWindow("appearance")
+    }
+    function onLauncherToggleRequested() {
+      if (!bar.isFocusedScreen()) return
+      bar.toggleLauncher("apps")
+    }
+    function onClipboardToggleRequested() {
+      if (!bar.isFocusedScreen()) return
+      bar.toggleLauncher("clipboard")
+    }
+    function onEmojiToggleRequested() {
+      if (!bar.isFocusedScreen()) return
+      bar.toggleLauncher("emoji")
+    }
+    function onWindowsToggleRequested() {
+      if (!bar.isFocusedScreen()) return
+      bar.toggleLauncher("windows")
     }
   }
 
@@ -183,5 +233,18 @@ PanelWindow {
       onDismissRequested: bar.settingsOpen = false
     }
     onLoaded: if (item) item.showPage(bar.settingsPage)
+  }
+
+  Loader {
+    id: launcherLoader
+    active: bar.launcherOpen
+    sourceComponent: Launcher {
+      screen: bar.screen
+      pal: bar.pal
+      onDismissRequested: Qt.callLater(function() {
+        if (!launcherLoader.item || !launcherLoader.item.open) bar.launcherOpen = false
+      })
+    }
+    onLoaded: bar.applyLauncherMode()
   }
 }

@@ -97,11 +97,14 @@ Rectangle {
   readonly property var notifHistoryFiltered: (Notifier.history ?? []).filter(r => hub.notifMatches(r))
   readonly property var notifPersistedFiltered: (Notifier.persistedOnly ?? []).filter(r => hub.notifMatches(r))
   property bool loading: false
+  property bool modalLoaded: false
+  property string queryText: ""
   property string notice: ""
   property string applyingId: ""
   property string appliedId: ""
 
   onOpenChanged: {
+    if (open) modalLoaded = true
     if (!open) return
     if (!brightnessReadProc.running) brightnessReadProc.running = true
     if (!powerGetProc.running) powerGetProc.running = true
@@ -117,7 +120,7 @@ Rectangle {
     onLoaded: {
       hub.apiKey = text().trim()
       if (hub.apiKey !== "" && hub.notice === "API key Alpha Coders belum diatur" && hub.tab === "wallpaper")
-        hub.search(queryInput.text)
+        hub.search(hub.queryText)
     }
   }
 
@@ -196,6 +199,7 @@ Rectangle {
   PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
 
   Component.onCompleted: {
+    if (hub.open) hub.modalLoaded = true
     Settings.ensureMonitors((Quickshell.screens ?? []).map(s => s.name))
     colorProbeProc.running = true
     shotProbeProc.running = true
@@ -225,7 +229,7 @@ Rectangle {
     if (hub.orientation === value) return
     hub.orientation = String(value)
     Settings.setWallpaperOrientation(hub.orientation)
-    hub.search(queryInput.text)
+    hub.search(hub.queryText)
   }
 
   function schemeLabel(value) {
@@ -318,9 +322,9 @@ Rectangle {
     if (hub.source !== "local" && hub.apiKey === "") apiKeyFile.reload()
     if (hub.source === "local") {
       if ((LocalWallpapers.items ?? []).length === 0) LocalWallpapers.scan()
-      hub.buildLocalResults(queryInput.text)
+      hub.buildLocalResults(hub.queryText)
     } else if (hub.results.length === 0 && !searchProc.running) {
-      hub.search(queryInput.text)
+      hub.search(hub.queryText)
     }
   }
 
@@ -335,7 +339,7 @@ Rectangle {
     hub.results = []
     hub.notice = ""
     if (searchProc.running) hub.restartAfterLoad = true
-    else hub.search(queryInput.text)
+    else hub.search(hub.queryText)
   }
 
   function storeCache(key, notice) {
@@ -445,10 +449,10 @@ Rectangle {
   Connections {
     target: LocalWallpapers
     function onItemsChanged() {
-      if (hub.source === "local" && hub.tab === "wallpaper") hub.buildLocalResults(queryInput.text)
+      if (hub.source === "local" && hub.tab === "wallpaper") hub.buildLocalResults(hub.queryText)
     }
     function onFavoritesChanged() {
-      if (hub.source === "local" && hub.tab === "wallpaper") hub.buildLocalResults(queryInput.text)
+      if (hub.source === "local" && hub.tab === "wallpaper") hub.buildLocalResults(hub.queryText)
     }
   }
 
@@ -712,7 +716,7 @@ Rectangle {
       if (hub.restartAfterLoad) {
         hub.restartAfterLoad = false
         searchProc.running = false
-        hub.search(queryInput.text)
+        hub.search(hub.queryText)
       }
     }
   }
@@ -884,9 +888,12 @@ Rectangle {
   }
 
   // Modal samping 30% lebar layar, tinggi penuh di bawah topbar pada layer Overlay
-  PanelWindow {
-    id: modal
-    property bool shown: false
+  Loader {
+    id: modalLoader
+    active: hub.modalLoaded
+    sourceComponent: PanelWindow {
+      id: modal
+      property bool shown: false
     screen: hub.barWindow.screen
     visible: shown
     WlrLayershell.layer: WlrLayer.Overlay
@@ -1588,7 +1595,9 @@ Rectangle {
                   selectionColor: pal.accent
                   selectedTextColor: pal.bg
                   clip: true
-                  onAccepted: hub.search(queryInput.text)
+                  onTextChanged: hub.queryText = text
+                  Component.onCompleted: text = hub.queryText
+                  onAccepted: hub.search(text)
                   Keys.onEscapePressed: hub.closeModal()
                 }
 
@@ -1685,7 +1694,7 @@ Rectangle {
                       active: hub.sort === modelData.value
                       onClicked: {
                         hub.setSort(modelData.value)
-                        hub.search(queryInput.text)
+                        hub.search(hub.queryText)
                       }
                     }
                   }
@@ -1931,8 +1940,7 @@ Rectangle {
                   x: 12
                   y: 12
                   width: appearancePanel.width - 24
-                  pal: hub.pal
-                  hub: hub
+                  pal: Theme
                 }
               }
             }
@@ -1959,7 +1967,7 @@ Rectangle {
                   icon: "refresh"
                   onClicked: {
                     hub.showMoreMenu = false
-                    hub.search(queryInput.text, true)
+                    hub.search(hub.queryText, true)
                   }
                 }
 
@@ -2406,5 +2414,6 @@ Rectangle {
         }
       }
     }
+  }
   }
 }
