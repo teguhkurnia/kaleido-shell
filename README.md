@@ -68,7 +68,7 @@ qs ipc call notif clear
 - **Runtime**: Quickshell 0.3.2+, Qt 6 QML, Hyprland pada Wayland, `lua` config Hyprland (`hl.dsp.focus` dipakai untuk pill workspace).
 - **Lokasi cuaca (di luar repo)**: buat `~/.config/kaleido-weather.json` berisi `{"name":"<nama lokasi>","query":"<lat>,<lon>"}`; jika tidak ada, `wttr.in` memakai deteksi otomatis. Koordinat tidak disimpan di repo.
 - **Alat eksternal wajib**: `awww` (+ `awww-daemon`), `matugen`, `curl`, `cliphist` + `wl-copy`/`wl-paste`, `brightnessctl`, `kitty`, `btop`, `pavucontrol`, `notify-send` (libnotify), `jq`, ImageMagick (`identify` untuk dimensi wallpaper lokal), `lua`? (tidak; config), `wl-copy`.
-- **Opsional sesuai fitur/perangkat**: `qalc` (kalkulator), `sensors` (suhu), `powerprofilesctl` (profil daya), `hyprpicker` (ambil warna), `hyprsunset` (night light), `wf-recorder` (+ `slurp` untuk area, `fuser` untuk deteksi kamera), `polkit` agent, **QuickShell-Shot** (terintegrasi di `quickshell-shot/`: `shell.qml`, `shot/`, `bin/qsua-shot`, helper `quickshell-shot-open.sh`; tombol kamera hanya tampil bila terpasang). Wi-Fi/Bluetooth/baterai otomatis disembunyikan bila tidak ada perangkat/adapter.
+- **Opsional sesuai fitur/perangkat**: `qalc` (kalkulator), `sensors` (suhu), `powerprofilesctl` (profil daya), `hyprpicker` (ambil warna), `hyprsunset` (night light), `wf-recorder` (+ `slurp` untuk area, `fuser` untuk deteksi kamera), `polkit` agent, **QuickShell-Shot** (repo asli/upstream: [`un11on/QuickShell-Shot`](https://github.com/un11on/QuickShell-Shot); salinan terintegrasi dan dipatch di `quickshell-shot/`: `shell.qml`, `shot/`, `bin/qsua-shot`, helper `quickshell-shot-open.sh`; tombol kamera hanya tampil bila terpasang). Wi-Fi/Bluetooth/baterai otomatis disembunyikan bila tidak ada perangkat/adapter.
 - **Font**: `Material Symbols Rounded` dan font emoji (Noto Color Emoji).
 - **Greeter boot (opsional)**: `greetd` + `cage`; sesi Hyprland dijalankan via `uwsm start -e -D Hyprland hyprland.desktop`.
 - **Lainnya**: layanan PAM `/etc/pam.d/login`; data emoji dari `/usr/share/oh-my-zsh/plugins/emoji/gemoji_db.json` (fallback CSV rofimoji).
@@ -137,7 +137,7 @@ Tanpa key, pilih chip sumber **Wallhaven** di tab `Wallpaper` (tidak memerlukan 
 
 ## Struktur File
 
-Struktur folder mengikuti domain: `shell.qml` tetap di root sebagai entry config default, komponen kecil di `components/`, widget bar di `bar/`, Pusat Kontrol di `panels/`, jendela mandiri/overlay di `windows/`, singleton/state di `services/` (dengan `services/qmldir` untuk deklarasi singleton), greeter boot terpisah di `greeter/`, dan studio screenshot standalone QuickShell-Shot di `quickshell-shot/` (config Quickshell terpisah dengan `//@ pragma UseQApplication`, binary `bin/qsua-shot`, serta launcher `quickshell-shot-open.sh`).
+Struktur folder mengikuti domain: `shell.qml` tetap di root sebagai entry config default, komponen kecil di `components/`, widget bar di `bar/`, Pusat Kontrol di `panels/`, jendela mandiri/overlay di `windows/`, singleton/state di `services/` (dengan `services/qmldir` untuk deklarasi singleton), greeter boot terpisah di `greeter/`, dan studio screenshot standalone QuickShell-Shot di `quickshell-shot/` (config Quickshell terpisah dengan `//@ pragma UseQApplication`, binary `bin/qsua-shot`, serta launcher `quickshell-shot-open.sh`; upstream asli: https://github.com/un11on/QuickShell-Shot).
 
 ```text
 .
