@@ -43,6 +43,7 @@ PanelWindow {
     { section: "MANAGEMENT" },
     { key: "integrations", label: "Integrations & Apps", icon: "apps" },
     { section: "SYSTEM" },
+    { key: "audio", label: "Audio", icon: "volume_up" },
     { key: "system", label: "System", icon: "monitor_heart" }
   ]
 
@@ -77,7 +78,7 @@ PanelWindow {
 
   function selectItem(item) {
     if (!item || item.section !== undefined) return
-    if (["appearance", "desktopbar", "wallpaper", "system"].indexOf(item.key) !== -1) {
+    if (["appearance", "desktopbar", "wallpaper", "audio", "system"].indexOf(item.key) !== -1) {
       root.page = item.key
       root.schemeOpen = false
       root.fontOpen = false
@@ -303,7 +304,8 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             text: root.page === "desktopbar" ? "Desktop Bar"
               : (root.page === "wallpaper" ? "Wallpaper"
-                : (root.page === "system" ? "System" : "Appearance"))
+                : (root.page === "system" ? "System"
+                  : (root.page === "audio" ? "Audio" : "Appearance")))
             color: root.pal.fg
             font.family: root.uiFont
             font.pixelSize: 19
@@ -333,8 +335,10 @@ PanelWindow {
             : (root.page === "wallpaper"
               ? "Wallpaper browser, favorites, and slideshow"
               : (root.page === "system"
-                ? "Audio, performance, metrics, and session tools"
-                : "Themes, dynamic colors, and system typography"))
+                ? "Performance, metrics, and session tools"
+                : (root.page === "audio"
+                  ? "Output, input, and per-app volume"
+                  : "Themes, dynamic colors, and system typography")))
           color: Qt.rgba(root.pal.fg.r, root.pal.fg.g, root.pal.fg.b, 0.62)
           font.family: root.uiFont
           font.pixelSize: 10
@@ -348,7 +352,7 @@ PanelWindow {
         }
 
         Flickable {
-          visible: root.page !== "wallpaper" && root.page !== "system"
+          visible: root.page !== "wallpaper" && root.page !== "audio" && root.page !== "system"
           anchors { top: headerLine.bottom; topMargin: 14; left: parent.left; right: parent.right; bottom: parent.bottom }
           contentWidth: width
           contentHeight: pageCol.implicitHeight
@@ -808,6 +812,14 @@ PanelWindow {
           active: root.page === "wallpaper"
           anchors { top: headerLine.bottom; topMargin: 14; left: parent.left; right: parent.right; bottom: parent.bottom }
           source: active ? "../panels/WallpaperPanel.qml" : ""
+          onLoaded: if (item) item.pal = root.pal
+        }
+
+        Loader {
+          id: audioPageLoader
+          active: root.page === "audio"
+          anchors { top: headerLine.bottom; topMargin: 14; left: parent.left; right: parent.right; bottom: parent.bottom }
+          source: active ? "../panels/AudioPanel.qml" : ""
           onLoaded: if (item) item.pal = root.pal
         }
 
