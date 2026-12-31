@@ -1093,20 +1093,26 @@ Rectangle {
           anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 14; leftMargin: 16; rightMargin: 14 }
           height: 28
 
-          Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: hub.tabTitle
-            color: pal.fg
-            font.pixelSize: 18
-            font.weight: Font.DemiBold
-          }
-
-          IconChip {
+          Row {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            icon: "close"
-            tooltip: "Tutup Pusat Kontrol"
-            buttonSize: 26
-            onClicked: hub.closeModal()
+            spacing: 6
+
+            IconChip {
+              icon: "settings"
+              tooltip: "Buka Pengaturan"
+              buttonSize: 26
+              onClicked: {
+                hub.closeModal()
+                hub.barWindow.openSettingsWindow("appearance")
+              }
+            }
+
+            IconChip {
+              icon: "close"
+              tooltip: "Tutup Pusat Kontrol"
+              buttonSize: 26
+              onClicked: hub.closeModal()
+            }
           }
         }
 
