@@ -45,7 +45,7 @@ Singleton {
     id: fetchProc
     command: [
       "curl", "-fsSL", "--max-time", "8",
-      "https://wttr.in/" + (weather.locationQuery !== "" ? weather.locationQuery : "") + "?format=j1&lang=id"
+      "https://wttr.in/" + (weather.locationQuery !== "" ? weather.locationQuery : "") + "?format=j1&lang=en"
     ]
     stdout: StdioCollector {
       onStreamFinished: {
@@ -60,10 +60,10 @@ Singleton {
           const temp = cur.temp_C ?? "?"
           const feels = cur.FeelsLikeC ?? "?"
           if (cond !== "") {
-            weather.text = (loc !== "" ? loc + ": " : "") + cond + " " + temp + "°C (terasa " + feels + "°C)"
+            weather.text = (loc !== "" ? loc + ": " : "") + cond + " " + temp + "°C (feels " + feels + "°C)"
           }
           const days = Array.isArray(d.weather) ? d.weather.slice(0, 3) : []
-          const names = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
+          const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
           const parts = []
           for (const day of days) {
             if (!day) continue

@@ -29,32 +29,32 @@ Item {
   property string apiKey: ""
 
   readonly property var orientationOptions: [
-    { label: "Semua", value: "all" },
-    { label: "Lanskap", value: "landscape" },
+    { label: "All", value: "all" },
+    { label: "Landscape", value: "landscape" },
     { label: "Portrait", value: "portrait" }
   ]
   readonly property var slideshowOptions: [
-    { label: "Mati", value: "off", minutes: 0 },
-    { label: "5 menit", value: "5", minutes: 5 },
-    { label: "15 menit", value: "15", minutes: 15 },
-    { label: "60 menit", value: "60", minutes: 60 }
+    { label: "Off", value: "off", minutes: 0 },
+    { label: "5 min", value: "5", minutes: 5 },
+    { label: "15 min", value: "15", minutes: 15 },
+    { label: "60 min", value: "60", minutes: 60 }
   ]
   readonly property var sorts: [
-    { label: "Teratas", value: "top" },
-    { label: "Terbaru", value: "new" },
-    { label: "Acak", value: "random" }
+    { label: "Top", value: "top" },
+    { label: "Newest", value: "new" },
+    { label: "Random", value: "random" }
   ]
   readonly property var sources: [
-    { label: "Lokal", value: "local" },
+    { label: "Local", value: "local" },
     { label: "Wallhaven", value: "wallhaven" },
     { label: "Alpha Coders", value: "alphacoders" }
   ]
   readonly property var monitorChoices: ["all"].concat((Quickshell.screens ?? []).map(s => s.name))
-  readonly property string orientationLabel: panel.orientation === "all" ? "Semua" : (panel.orientation === "landscape" ? "Lanskap" : "Portrait")
-  readonly property string slideshowLabel: !LocalWallpapers.slideshowEnabled ? "Mati" : (LocalWallpapers.slideshowMinutes + " menit")
+  readonly property string orientationLabel: panel.orientation === "all" ? "All" : (panel.orientation === "landscape" ? "Landscape" : "Portrait")
+  readonly property string slideshowLabel: !LocalWallpapers.slideshowEnabled ? "Off" : (LocalWallpapers.slideshowMinutes + " min")
   readonly property string statusText: panel.loading
-    ? "Memuat wallpaper..."
-    : (panel.notice !== "" ? panel.notice : (panel.results.length > 0 ? panel.results.length + " hasil • klik gambar untuk memasang" : ""))
+    ? "Loading wallpapers..."
+    : (panel.notice !== "" ? panel.notice : (panel.results.length > 0 ? panel.results.length + " results • click an image to apply" : ""))
 
   function orientationMatches(item) {
     if (panel.orientation === "all") return true
@@ -125,7 +125,7 @@ Item {
       list = list.slice().sort(() => Math.random() - 0.5)
     }
     panel.results = list
-    if (list.length === 0 && !LocalWallpapers.loading) panel.notice = "Tidak ada wallpaper lokal"
+    if (list.length === 0 && !LocalWallpapers.loading) panel.notice = "No local wallpapers"
   }
 
   function search(text, force) {
@@ -168,7 +168,7 @@ Item {
     if (token === "") {
       panel.results = []
       panel.loading = false
-      panel.notice = "API key Alpha Coders belum diatur"
+      panel.notice = "Alpha Coders API key not set"
       return
     }
     const portrait = panel.orientation === "portrait"
@@ -213,14 +213,14 @@ Item {
         })).filter(it => panel.orientationMatches(it))
         if (panel.sort === "top") panel.results.sort((a, b) => (LocalWallpapers.isFavorite(b.path) ? 1 : 0) - (LocalWallpapers.isFavorite(a.path) ? 1 : 0))
         LocalWallpapers.setOnlinePool(panel.results)
-        if (panel.results.length === 0) panel.notice = "Tidak ada hasil"
+        if (panel.results.length === 0) panel.notice = "No results"
         panel.storeCache(panel.pendingCacheKey, panel.notice)
       } else {
         if (!data?.success) {
           panel.results = []
           const err = data?.error
-          panel.notice = err === "invalid_auth" ? "API key Alpha Coders tidak valid"
-            : (err === "rate_limit" ? "Batas API Alpha Coders tercapai" : "Gagal memuat wallpaper")
+          panel.notice = err === "invalid_auth" ? "Invalid Alpha Coders API key"
+            : (err === "rate_limit" ? "Alpha Coders API rate limit reached" : "Failed to load wallpapers")
           panel.loading = false
           return
         }
@@ -242,12 +242,12 @@ Item {
         })).filter(it => panel.orientationMatches(it))
         if (panel.sort === "top") panel.results.sort((a, b) => (LocalWallpapers.isFavorite(b.path) ? 1 : 0) - (LocalWallpapers.isFavorite(a.path) ? 1 : 0))
         LocalWallpapers.setOnlinePool(panel.results)
-        if (panel.results.length === 0) panel.notice = "Tidak ada hasil"
+        if (panel.results.length === 0) panel.notice = "No results"
         panel.storeCache(panel.pendingCacheKey, panel.notice)
       }
     } catch (e) {
       panel.results = []
-      panel.notice = "Gagal memuat wallpaper"
+      panel.notice = "Failed to load wallpapers"
     }
     panel.loading = false
   }
@@ -282,7 +282,7 @@ Item {
   function clearCache() {
     panel.cache = {}
     panel.results = []
-    panel.notice = "Cache dibersihkan"
+    panel.notice = "Cache cleared"
     LocalWallpapers.setOnlinePool([])
     cacheClearProc.exec(["sh", "-c", 'rm -rf "$HOME/.local/share/wallpapers/online"/* 2>/dev/null || true'])
   }
@@ -304,7 +304,7 @@ Item {
     watchChanges: true
     onLoaded: {
       panel.apiKey = text().trim()
-      if (panel.apiKey !== "" && panel.notice === "API key Alpha Coders belum diatur" && panel.source === "alphacoders")
+      if (panel.apiKey !== "" && panel.notice === "Alpha Coders API key not set" && panel.source === "alphacoders")
         panel.search(panel.queryText)
     }
   }
@@ -326,7 +326,7 @@ Item {
       if (exitCode !== 0 && panel.loading) {
         panel.loading = false
         panel.results = []
-        panel.notice = "Gagal memuat wallpaper"
+        panel.notice = "Failed to load wallpapers"
       }
       if (panel.restartAfterLoad) {
         panel.restartAfterLoad = false
@@ -342,9 +342,9 @@ Item {
       if (panel.applyingId === "") return
       if (exitCode === 0) {
         panel.appliedId = panel.applyingId
-        panel.notice = "Wallpaper diterapkan"
+        panel.notice = "Wallpaper applied"
       } else {
-        panel.notice = "Gagal menerapkan wallpaper"
+        panel.notice = "Failed to apply wallpaper"
       }
       panel.applyingId = ""
     }
@@ -418,7 +418,7 @@ Item {
       Text {
         anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
         visible: queryInput.text.length === 0
-        text: "Cari wallpaper..."
+        text: "Search wallpaper..."
         color: panel.pal.dim
         font.pixelSize: 12
       }
@@ -430,7 +430,7 @@ Item {
       spacing: 8
       Text {
         anchors.verticalCenter: parent.verticalCenter
-        text: "Pasang di"
+        text: "Apply to"
         color: panel.pal.fg
         font.pixelSize: 11
       }
@@ -453,7 +453,7 @@ Item {
               color: panel.monitor === modelData ? panel.pal.accent : "transparent"
               Text {
                 anchors.centerIn: parent
-                text: modelData === "all" ? "Semua" : modelData
+                text: modelData === "all" ? "All" : modelData
                 color: panel.monitor === modelData ? panel.pal.bg : panel.pal.fg
                 font.pixelSize: 11
               }
@@ -497,7 +497,7 @@ Item {
           id: orientRow
           anchors.centerIn: parent
           spacing: 4
-          Text { text: "Orientasi: " + panel.orientationLabel; color: panel.pal.fg; font.pixelSize: 11 }
+          Text { text: "Orientation: " + panel.orientationLabel; color: panel.pal.fg; font.pixelSize: 11 }
           Text { text: panel.wallpaperMenu === "orientation" ? "expand_less" : "expand_more"; font.family: "Material Symbols Rounded"; font.pixelSize: 16; color: panel.pal.dim }
         }
         MouseArea {
@@ -594,7 +594,7 @@ Item {
                 anchors.centerIn: parent
                 spacing: 4
                 Text { text: "check"; font.family: "Material Symbols Rounded"; font.pixelSize: 13; color: panel.pal.bg }
-                Text { text: "Aktif"; color: panel.pal.bg; font.pixelSize: 10; font.weight: Font.DemiBold }
+                Text { text: "Active"; color: panel.pal.bg; font.pixelSize: 10; font.weight: Font.DemiBold }
               }
             }
             Rectangle {
@@ -635,17 +635,17 @@ Item {
         onClicked: panel.wallpaperMenu = panel.wallpaperMenu === "slideshow" ? "" : "slideshow"
       }
       PanelChip {
-        text: Theme.matugenType.replace("scheme-", "") + " • " + (Theme.matugenMode === "dark" ? "Gelap" : "Terang")
+        text: Theme.matugenType.replace("scheme-", "") + " • " + (Theme.matugenMode === "dark" ? "Dark" : "Light")
         icon: "palette"
         onClicked: panel.wallpaperMenu = panel.wallpaperMenu === "appearance" ? "" : "appearance"
       }
       PanelChip {
-        text: "Muat ulang"
+        text: "Reload"
         icon: "refresh"
         onClicked: panel.search(panel.queryText, true)
       }
       PanelChip {
-        text: "Bersihkan cache"
+        text: "Clear cache"
         icon: "delete_sweep"
         onClicked: panel.clearCache()
       }
@@ -681,7 +681,7 @@ Item {
         }
       }
       PanelChip {
-        text: "Hanya favorit"
+        text: "Favorites only"
         active: Settings.slideshowFavoritesOnly
         onClicked: Settings.setSlideshowFavoritesOnly(!Settings.slideshowFavoritesOnly)
       }

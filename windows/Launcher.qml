@@ -149,19 +149,19 @@ PanelWindow {
     if (launcher.mode === "apps") {
       if (launcher.isFileQuery(launcher.query)) {
         if (launcher.fileLoading && (launcher.fileResults ?? []).length === 0)
-          return [{ type: "info", id: "file-loading", name: "Mencari file...", comment: launcher.fileTerm, icon: "search" }]
+          return [{ type: "info", id: "file-loading", name: "Searching files...", comment: launcher.fileTerm, icon: "search" }]
         return launcher.fileResults ?? []
       }
       const expr = launcher.calcInputFor(launcher.query)
       if (expr !== "" && expr === launcher.calcExpr) {
         if (launcher.calcRunning || launcher.calcPending)
-          return [{ type: "calc", id: "calc", name: "Menghitung...", comment: expr, icon: "calculate" }]
+          return [{ type: "calc", id: "calc", name: "Calculating...", comment: expr, icon: "calculate" }]
         if (launcher.calcResult !== "")
           return [{
             type: "calc",
             id: "calc",
             name: launcher.calcResult,
-            comment: "Salin hasil: " + expr,
+            comment: "Copy result: " + expr,
             icon: "calculate",
             calcValue: launcher.calcResult
           }]
@@ -214,8 +214,8 @@ PanelWindow {
       return [{
         type: "web",
         id: "web:" + q,
-        name: "Cari di web: " + launcher.query,
-        comment: "Buka pencarian web",
+        name: "Search the web: " + launcher.query,
+        comment: "Open web search",
         icon: "search",
         url: "https://www.google.com/search?q=" + encodeURIComponent(launcher.query)
       }]
@@ -608,12 +608,12 @@ PanelWindow {
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
             visible: queryInput.text.length === 0
             text: launcher.mode === "clipboard"
-              ? "Cari clipboard..."
+              ? "Search clipboard..."
               : (launcher.mode === "emoji"
-                ? "Cari emoji..."
+                ? "Search emoji..."
                 : (launcher.mode === "windows"
-                  ? "Cari jendela..."
-                  : "Cari aplikasi, =ekspresi, /file atau file:nama..."))
+                  ? "Search windows..."
+                  : "Search apps, =expression, /file or file:name..."))
             color: pal.dim
             font.pixelSize: 14
           }
@@ -746,10 +746,10 @@ PanelWindow {
         anchors.centerIn: resultList
         visible: !launcher.clipLoading && !launcher.emojiLoading && launcher.results.length === 0
         text: launcher.mode === "clipboard"
-          ? "Clipboard kosong"
+          ? "Clipboard empty"
           : (launcher.mode === "emoji"
-            ? "Tidak ada emoji"
-            : (launcher.mode === "windows" ? "Tidak ada jendela" : "Tidak ada aplikasi"))
+            ? "No emoji"
+            : (launcher.mode === "windows" ? "No windows" : "No apps"))
         color: pal.dim
         font.pixelSize: 12
       }
@@ -757,7 +757,7 @@ PanelWindow {
       Text {
         anchors.centerIn: resultList
         visible: launcher.clipLoading || launcher.emojiLoading
-        text: launcher.clipLoading ? "Memuat clipboard..." : "Memuat emoji..."
+        text: launcher.clipLoading ? "Loading clipboard..." : "Loading emoji..."
         color: pal.dim
         font.pixelSize: 12
       }
@@ -767,12 +767,12 @@ PanelWindow {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 16; rightMargin: 16; bottomMargin: 10 }
         height: 16
         text: launcher.mode === "apps"
-          ? "↑↓ pilih • Enter jalankan • =hitung • / atau file: cari file • ketik bebas cari web • Esc"
+          ? "↑↓ select • Enter open • =calc • / or file: search files • type freely to search web • Esc"
           : (launcher.mode === "windows"
-            ? "↑↓ pilih • Enter fokus • Esc tutup"
+            ? "↑↓ select • Enter focus • Esc close"
             : (launcher.mode === "clipboard"
-              ? "↑↓ pilih • Enter salin • Del hapus item • Esc tutup"
-              : "↑↓ pilih • Enter salin • Esc tutup"))
+              ? "↑↓ select • Enter copy • Del delete item • Esc close"
+              : "↑↓ select • Enter copy • Esc close"))
         color: pal.dim
         font.pixelSize: 10
       }

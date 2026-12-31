@@ -129,7 +129,7 @@ Rectangle {
         HoverTip {
           anchorItem: closeBtn
           visible: closeMouse.containsMouse
-          text: "Hapus dari riwayat"
+          text: "Delete from history"
         }
       }
     }

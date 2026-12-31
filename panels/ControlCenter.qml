@@ -30,19 +30,19 @@ Rectangle {
   property string wallpaperMenu: ""
   property bool showMoreMenu: false
   readonly property var orientationOptions: [
-    { label: "Semua", value: "all" },
-    { label: "Lanskap", value: "landscape" },
+    { label: "All", value: "all" },
+    { label: "Landscape", value: "landscape" },
     { label: "Portrait", value: "portrait" }
   ]
   readonly property var slideshowOptions: [
-    { label: "Mati", value: "off", minutes: 0 },
-    { label: "5 menit", value: "5", minutes: 5 },
-    { label: "15 menit", value: "15", minutes: 15 },
-    { label: "60 menit", value: "60", minutes: 60 }
+    { label: "Off", value: "off", minutes: 0 },
+    { label: "5 minutes", value: "5", minutes: 5 },
+    { label: "15 minutes", value: "15", minutes: 15 },
+    { label: "60 minutes", value: "60", minutes: 60 }
   ]
-  readonly property string orientationLabel: hub.orientation === "all" ? "Semua" : (hub.orientation === "landscape" ? "Lanskap" : "Portrait")
-  readonly property string slideshowLabel: !LocalWallpapers.slideshowEnabled ? "Mati" : (LocalWallpapers.slideshowMinutes + " menit")
-  readonly property string appearanceLabel: hub.schemeLabel(pal.matugenType) + " • " + (pal.matugenMode === "dark" ? "Gelap" : "Terang")
+  readonly property string orientationLabel: hub.orientation === "all" ? "All" : (hub.orientation === "landscape" ? "Landscape" : "Portrait")
+  readonly property string slideshowLabel: !LocalWallpapers.slideshowEnabled ? "Off" : (LocalWallpapers.slideshowMinutes + " minutes")
+  readonly property string appearanceLabel: hub.schemeLabel(pal.matugenType) + " • " + (pal.matugenMode === "dark" ? "Dark" : "Light")
   property bool colorPickerAvailable: false
   property bool shotAvailable: false
   property var powerProfiles: []
@@ -54,24 +54,24 @@ Rectangle {
   readonly property bool hasWifi: hub.wifiDevice !== null
   readonly property var wifiCurrent: (hub.wifiDevice?.networks?.values ?? []).find(n => n?.connected) ?? null
   readonly property string wifiSubtitle: !hub.hasWifi
-    ? "Tidak tersedia"
-    : (!Networking.wifiEnabled ? "Off" : String(hub.wifiCurrent?.name ?? "Tidak tersambung"))
+    ? "Unavailable"
+    : (!Networking.wifiEnabled ? "Off" : String(hub.wifiCurrent?.name ?? "Not connected"))
   readonly property var btAdapter: Bluetooth.defaultAdapter ?? null
   readonly property bool hasBluetooth: hub.btAdapter !== null
   readonly property string btSubtitle: !hub.hasBluetooth
-    ? "Tidak tersedia"
+    ? "Unavailable"
     : (hub.btAdapter.enabled ? "On" : "Off")
   readonly property var quickTiles: [
-    { id: "silent", label: "Senyap", icon: "notifications" },
-    { id: "muted", label: "Mik mati", icon: "mic" },
-    { id: "night", label: "Malam", icon: "dark_mode" },
-    { id: "awake", label: "Terjaga", icon: "coffee" },
-    { id: "power", label: "Seimbang", icon: "balance" },
-    { id: "shot", label: "Tangkap", icon: "photo_camera" },
-    { id: "record", label: "Rekam", icon: "radio_button_checked" },
-    { id: "color", label: "Warna", icon: "edit" },
-    { id: "clips", label: "Klip", icon: "content_paste" },
-    { id: "shuffle", label: "Acak", icon: "shuffle" }
+    { id: "silent", label: "Silent", icon: "notifications" },
+    { id: "muted", label: "Mic off", icon: "mic" },
+    { id: "night", label: "Night", icon: "dark_mode" },
+    { id: "awake", label: "Keep awake", icon: "coffee" },
+    { id: "power", label: "Balanced", icon: "balance" },
+    { id: "shot", label: "Capture", icon: "photo_camera" },
+    { id: "record", label: "Record", icon: "radio_button_checked" },
+    { id: "color", label: "Color", icon: "edit" },
+    { id: "clips", label: "Clip", icon: "content_paste" },
+    { id: "shuffle", label: "Shuffle", icon: "shuffle" }
   ]
   readonly property var modeTiles: quickTiles.slice(0, 5)
   readonly property var actionTiles: quickTiles.slice(5)
@@ -119,14 +119,14 @@ Rectangle {
     watchChanges: true
     onLoaded: {
       hub.apiKey = text().trim()
-      if (hub.apiKey !== "" && hub.notice === "API key Alpha Coders belum diatur" && hub.tab === "wallpaper")
+      if (hub.apiKey !== "" && hub.notice === "Alpha Coders API key not set" && hub.tab === "wallpaper")
         hub.search(hub.queryText)
     }
   }
 
   readonly property var modes: [
-    { label: "Gelap", value: "dark", icon: "dark_mode" },
-    { label: "Terang", value: "light", icon: "light_mode" }
+    { label: "Dark", value: "dark", icon: "dark_mode" },
+    { label: "Light", value: "light", icon: "light_mode" }
   ]
   readonly property var schemes: [
     { label: "Tonal Spot", value: "scheme-tonal-spot" },
@@ -139,19 +139,19 @@ Rectangle {
     { label: "Rainbow", value: "scheme-rainbow" }
   ]
   readonly property var sorts: [
-    { label: "Teratas", value: "top" },
-    { label: "Terbaru", value: "new" },
-    { label: "Acak", value: "random" }
+    { label: "Top", value: "top" },
+    { label: "Newest", value: "new" },
+    { label: "Random", value: "random" }
   ]
   readonly property var sources: [
-    { label: "Lokal", value: "local" },
+    { label: "Local", value: "local" },
     { label: "Wallhaven", value: "wallhaven" },
     { label: "Alpha Coders", value: "alphacoders" }
   ]
   readonly property var tabs: [
-    { label: "Utama", value: "utama", icon: "home", tip: "Utama — kontrol cepat & notifikasi" }
+    { label: "Home", value: "utama", icon: "home", tip: "Home — quick controls & notifications" }
   ]
-  readonly property string tabTitle: "Utama"
+  readonly property string tabTitle: "Home"
   readonly property var sinkAudio: Pipewire.defaultAudioSink?.audio ?? null
   readonly property var sourceAudio: Pipewire.defaultAudioSource?.audio ?? null
   readonly property int volumePercent: Math.round((hub.sinkAudio?.volume ?? 0) * 100)
@@ -159,8 +159,8 @@ Rectangle {
   readonly property bool hasBattery: UPower.displayDevice.isLaptopBattery
   readonly property int batteryPercent: Math.round((UPower.displayDevice.percentage ?? 0) * 100)
   readonly property int toggleCount: (hub.hasWifi ? 1 : 0) + (hub.hasBluetooth ? 1 : 0)
-  readonly property var weekdayNames: ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
-  readonly property var monthNames: ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+  readonly property var weekdayNames: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+  readonly property var monthNames: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
   readonly property string clockDateText: {
     const d = ccClock.date
     return hub.weekdayNames[d.getDay()] + ", " + d.getDate() + " " + hub.monthNames[d.getMonth()] + " " + d.getFullYear()
@@ -171,26 +171,26 @@ Rectangle {
   }
   readonly property var weatherLines: {
     const raw = String(Weather.text ?? "").trim()
-    const m = raw.match(/^(.*?):\s*(.*?)\s*(-?\d+)°C\s*\(terasa\s*(-?\d+)°C\)$/i)
+    const m = raw.match(/^(.*?):\s*(.*?)\s*(-?\d+)°C\s*\(feels\s*(-?\d+)°C\)$/i)
     if (m) {
-      const cond = m[2].replace(/\s+shower$/i, "").replace(/^Light rain$/i, "Hujan ringan")
-        .replace(/^Light rain shower$/i, "Hujan ringan").replace(/^Moderate rain$/i, "Hujan sedang")
-        .replace(/^Heavy rain$/i, "Hujan lebat").replace(/^Overcast$/i, "Berawan")
-        .replace(/^Partly cloudy$/i, "Sebagian berawan").replace(/^Cloudy$/i, "Berawan")
-        .replace(/^Sunny$/i, "Cerah").replace(/^Clear$/i, "Cerah")
+      const cond = m[2].replace(/\s+shower$/i, "").replace(/^Light rain$/i, "Light rain")
+        .replace(/^Light rain shower$/i, "Light rain").replace(/^Moderate rain$/i, "Moderate rain")
+        .replace(/^Heavy rain$/i, "Heavy rain").replace(/^Overcast$/i, "Overcast")
+        .replace(/^Partly cloudy$/i, "Partly cloudy").replace(/^Cloudy$/i, "Cloudy")
+        .replace(/^Sunny$/i, "Sunny").replace(/^Clear$/i, "Clear")
       return {
         locationTemp: m[1] + " • " + m[3] + "°",
-        condition: cond + ", terasa " + m[4] + "°"
+        condition: cond + ", feels " + m[4] + "°"
       }
     }
     return {
-      locationTemp: raw !== "" ? raw : (Weather.loading ? "Memuat cuaca..." : "Cuaca tidak tersedia"),
+      locationTemp: raw !== "" ? raw : (Weather.loading ? "Loading weather..." : "Weather unavailable"),
       condition: ""
     }
   }
   readonly property string statusText: hub.loading
-    ? "Memuat wallpaper..."
-    : (hub.notice !== "" ? hub.notice : (hub.results.length > 0 ? hub.results.length + " hasil • klik gambar untuk memasang" : ""))
+    ? "Loading wallpapers..."
+    : (hub.notice !== "" ? hub.notice : (hub.results.length > 0 ? hub.results.length + " results • click an image to apply" : ""))
 
   SystemClock { id: ccClock; precision: SystemClock.Minutes }
 
@@ -224,7 +224,7 @@ Rectangle {
   function copyColor(hex) {
     if (!hex) return
     Quickshell.execDetached(["wl-copy", String(hex)])
-    hub.notice = "Warna disalin: " + hex
+    hub.notice = "Color copied: " + hex
   }
 
   function setMonitor(value) {
@@ -394,7 +394,7 @@ Rectangle {
     if (token === "") {
       hub.results = []
       hub.loading = false
-      hub.notice = "API key Alpha Coders belum diatur"
+      hub.notice = "Alpha Coders API key not set"
       return
     }
     const portrait = hub.orientation === "portrait"
@@ -436,7 +436,7 @@ Rectangle {
       list = list.slice().sort(() => Math.random() - 0.5)
     }
     hub.results = list
-    if (list.length === 0 && !LocalWallpapers.loading) hub.notice = "Tidak ada wallpaper lokal"
+    if (list.length === 0 && !LocalWallpapers.loading) hub.notice = "No local wallpapers"
   }
 
   function toggleThemeSchedule() {
@@ -476,15 +476,15 @@ Rectangle {
           hub.results.sort((a, b) => (LocalWallpapers.isFavorite(b.path) ? 1 : 0) - (LocalWallpapers.isFavorite(a.path) ? 1 : 0))
         }
         LocalWallpapers.setOnlinePool(hub.results)
-        if (hub.results.length === 0) hub.notice = "Tidak ada hasil"
+        if (hub.results.length === 0) hub.notice = "No results"
         hub.storeCache(hub.pendingCacheKey, hub.notice)
       } else {
         if (!data?.success) {
           hub.results = []
           const err = data?.error
-          if (err === "invalid_auth") hub.notice = "API key Alpha Coders tidak valid"
-          else if (err === "rate_limit") hub.notice = "Batas API Alpha Coders tercapai"
-          else hub.notice = "Gagal memuat wallpaper"
+          if (err === "invalid_auth") hub.notice = "Alpha Coders API key invalid"
+          else if (err === "rate_limit") hub.notice = "Alpha Coders API limit reached"
+          else hub.notice = "Failed to load wallpapers"
           hub.loading = false
           return
         }
@@ -510,12 +510,12 @@ Rectangle {
           hub.results.sort((a, b) => (LocalWallpapers.isFavorite(b.path) ? 1 : 0) - (LocalWallpapers.isFavorite(a.path) ? 1 : 0))
         }
         LocalWallpapers.setOnlinePool(hub.results)
-        if (hub.results.length === 0) hub.notice = "Tidak ada hasil"
+        if (hub.results.length === 0) hub.notice = "No results"
         hub.storeCache(hub.pendingCacheKey, hub.notice)
       }
     } catch (e) {
       hub.results = []
-      hub.notice = "Gagal memuat wallpaper"
+      hub.notice = "Failed to load wallpapers"
     }
     hub.loading = false
   }
@@ -573,7 +573,7 @@ Rectangle {
   function clearCache() {
     hub.cache = {}
     hub.results = []
-    hub.notice = "Cache dibersihkan"
+    hub.notice = "Cache cleared"
     LocalWallpapers.setOnlinePool([])
     cacheClearProc.exec(["sh", "-c", 'rm -rf "$HOME/.local/share/wallpapers/online"/* 2>/dev/null || true'])
   }
@@ -596,8 +596,8 @@ Rectangle {
   function tileLabel(tile) {
     if (!tile) return ""
     if (tile.id === "power")
-      return hub.powerProfile === "performance" ? "Performa"
-        : (hub.powerProfile === "power-saver" ? "Hemat" : "Seimbang")
+      return hub.powerProfile === "performance" ? "Performance"
+        : (hub.powerProfile === "power-saver" ? "Power saver" : "Balanced")
     return tile.label
   }
 
@@ -642,16 +642,16 @@ Rectangle {
   function tileTip(tile) {
     if (!tile) return ""
     const tips = {
-      silent: "Senyapkan notifikasi (Do Not Disturb)",
-      muted: "Bisukan mikrofon",
+      silent: "Silence notifications (Do Not Disturb)",
+      muted: "Mute microphone",
       night: "Night light",
-      awake: "Tetap Terjaga",
-      power: "Profil daya: " + (hub.powerProfile || "-"),
+      awake: "Keep awake",
+      power: "Power profile: " + (hub.powerProfile || "-"),
       shot: "Screenshot (QuickShell-Shot)",
-      record: Recorder.recording ? "Hentikan rekaman layar" : "Mulai rekam layar",
-      color: "Ambil warna dari layar",
+      record: Recorder.recording ? "Stop screen recording" : "Start screen recording",
+      color: "Pick color from screen",
       clips: "Clipboard picker",
-      shuffle: "Ganti wallpaper acak"
+      shuffle: "Switch to random wallpaper"
     }
     return tips[tile.id] ?? tile.label
   }
@@ -708,7 +708,7 @@ Rectangle {
       if (exitCode !== 0 && hub.loading) {
         hub.loading = false
         hub.results = []
-        hub.notice = "Gagal memuat wallpaper"
+        hub.notice = "Failed to load wallpapers"
       }
       if (hub.restartAfterLoad) {
         hub.restartAfterLoad = false
@@ -724,9 +724,9 @@ Rectangle {
       if (hub.applyingId === "") return
       if (exitCode === 0) {
         hub.appliedId = hub.applyingId
-        hub.notice = "Wallpaper diterapkan"
+        hub.notice = "Wallpaper applied"
       } else {
-        hub.notice = "Gagal menerapkan wallpaper"
+        hub.notice = "Failed to apply wallpaper"
       }
       hub.applyingId = ""
     }
@@ -1108,7 +1108,7 @@ Rectangle {
 
             IconChip {
               icon: "settings"
-              tooltip: "Buka Pengaturan"
+              tooltip: "Open Settings"
               buttonSize: 26
               onClicked: {
                 hub.closeModal()
@@ -1118,7 +1118,7 @@ Rectangle {
 
             IconChip {
               icon: "close"
-              tooltip: "Tutup Pusat Kontrol"
+              tooltip: "Close Control Center"
               buttonSize: 26
               onClicked: hub.closeModal()
             }
@@ -1246,7 +1246,7 @@ Rectangle {
                   }
 
                   Text {
-                    text: "Aksi"
+                    text: "Actions"
                     color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.72)
                     font.pixelSize: 12
                     font.weight: Font.Medium
@@ -1377,7 +1377,7 @@ Rectangle {
 
                     Text {
                       anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                      text: "Notifikasi"
+                      text: "Notifications"
                       color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.72)
                       font.pixelSize: 12
                       font.weight: Font.Medium
@@ -1388,16 +1388,16 @@ Rectangle {
                       spacing: 6
 
                       PanelChip {
-                        text: "DND otomatis 22–07"
+                        text: "Auto DND 22–07"
                         active: Notifier.dndSchedule
-                        tooltip: "DND otomatis 22:00–07:00: " + (Notifier.dndSchedule ? "Ya" : "Tidak")
+                        tooltip: "Auto DND 22:00–07:00: " + (Notifier.dndSchedule ? "Yes" : "No")
                         onClicked: Notifier.setDndSchedule(!Notifier.dndSchedule)
                       }
 
                       IconChip {
                         icon: "delete"
                         buttonSize: 32
-                        tooltip: "Bersihkan semua notifikasi"
+                        tooltip: "Clear all notifications"
                         onClicked: Notifier.clearAll()
                       }
                     }
@@ -1412,9 +1412,9 @@ Rectangle {
                       model: Notifier.mutedApps
                       PanelChip {
                         required property string modelData
-                        text: "Bisu: " + modelData
+                        text: "Muted: " + modelData
                         active: true
-                        tooltip: "Aplikasi dibisukan: " + modelData + " (klik untuk unmute)"
+                        tooltip: "Muted app: " + modelData + " (click to unmute)"
                         onClicked: Notifier.toggleAppMute(modelData)
                       }
                     }
@@ -1443,7 +1443,7 @@ Rectangle {
                     Text {
                       anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
                       visible: notifSearchInput.text.length === 0
-                      text: "Cari notifikasi..."
+                      text: "Search notifications..."
                       color: pal.dim
                       font.pixelSize: 12
                     }
@@ -1455,7 +1455,7 @@ Rectangle {
                     spacing: 6
 
                     PanelChip {
-                      text: "Semua"
+                      text: "All"
                       active: hub.notifApp === ""
                       onClicked: hub.notifApp = ""
                     }
@@ -1468,13 +1468,13 @@ Rectangle {
                         PanelChip {
                           text: modelData.name + " (" + modelData.count + ")"
                           active: hub.notifApp === modelData.name
-                          tooltip: "Filter notifikasi aplikasi " + modelData.name
+                          tooltip: "Filter notifications for app " + modelData.name
                           onClicked: hub.notifApp = hub.notifApp === modelData.name ? "" : modelData.name
                         }
                         IconChip {
                           icon: "delete_sweep"
                           buttonSize: 22
-                          tooltip: "Hapus semua notifikasi " + modelData.name
+                          tooltip: "Clear all notifications from " + modelData.name
                           onClicked: Notifier.clearApp(modelData.name)
                         }
                       }
@@ -1500,7 +1500,7 @@ Rectangle {
 
                       Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: "Tidak ada notifikasi"
+                        text: "No notifications"
                         color: pal.dim
                         font.pixelSize: 11
                       }
@@ -1612,7 +1612,7 @@ Rectangle {
                 Text {
                   anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
                   visible: queryInput.text.length === 0
-                  text: "Cari wallpaper..."
+                  text: "Search wallpaper..."
                   color: pal.dim
                   font.pixelSize: 12
                 }
@@ -1626,7 +1626,7 @@ Rectangle {
                 Text {
                   id: pasangLabel
                   anchors.verticalCenter: parent.verticalCenter
-                  text: "Pasang di"
+                  text: "Apply to"
                   color: pal.fg
                   font.pixelSize: 11
                 }
@@ -1659,7 +1659,7 @@ Rectangle {
 
                           Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: modelData === "all" ? "Semua" : modelData
+                            text: modelData === "all" ? "All" : modelData
                             color: hub.monitor === modelData ? pal.bg : pal.fg
                             font.pixelSize: 11
                           }
@@ -1727,7 +1727,7 @@ Rectangle {
 
                     Text {
                       anchors.verticalCenter: parent.verticalCenter
-                      text: "Orientasi: " + hub.orientationLabel
+                      text: "Orientation: " + hub.orientationLabel
                       color: pal.fg
                       font.pixelSize: 11
                     }
@@ -1753,7 +1753,7 @@ Rectangle {
 
                   HoverTip {
                     anchorItem: parent
-                    text: "Pilih orientasi wallpaper"
+                    text: "Choose wallpaper orientation"
                     visible: orientMouse.containsMouse
                   }
                 }
@@ -1820,7 +1820,7 @@ Rectangle {
 
                 HoverTip {
                   anchorItem: slideshowBtn
-                  text: "Pilih interval slideshow"
+                  text: "Choose slideshow interval"
                   visible: slideshowMouse.containsMouse
                 }
               }
@@ -1868,7 +1868,7 @@ Rectangle {
 
                 HoverTip {
                   anchorItem: appearanceBtn
-                  text: "Pengaturan tampilan"
+                  text: "Appearance settings"
                   visible: appearanceMouse.containsMouse
                 }
               }
@@ -1903,7 +1903,7 @@ Rectangle {
 
                 HoverTip {
                   anchorItem: parent
-                  text: "Opsi lain"
+                  text: "More options"
                   visible: moreMouse.containsMouse
                 }
               }
@@ -1971,7 +1971,7 @@ Rectangle {
                 spacing: 4
 
                 PanelChip {
-                  text: "Muat ulang"
+                  text: "Reload"
                   icon: "refresh"
                   onClicked: {
                     hub.showMoreMenu = false
@@ -1980,7 +1980,7 @@ Rectangle {
                 }
 
                 PanelChip {
-                  text: "Bersihkan cache"
+                  text: "Clear cache"
                   icon: "delete_sweep"
                   onClicked: {
                     hub.showMoreMenu = false
@@ -2099,7 +2099,7 @@ Rectangle {
                         color: pal.bg
                       }
                       Text {
-                        text: "Aktif"
+                        text: "Active"
                         color: pal.bg
                         font.pixelSize: 11
                         font.weight: Font.DemiBold
@@ -2124,7 +2124,7 @@ Rectangle {
                         color: pal.accent
                       }
                       Text {
-                        text: "Menerapkan..."
+                        text: "Applying..."
                         color: pal.fg
                         font.pixelSize: 11
                       }
@@ -2167,7 +2167,7 @@ Rectangle {
 
                     HoverTip {
                       anchorItem: favBtn
-                      text: favBtn.fav ? "Hapus dari favorit" : "Tambah ke favorit"
+                      text: favBtn.fav ? "Remove from favorites" : "Add to favorites"
                       visible: favMouse.containsMouse
                     }
                   }
@@ -2178,7 +2178,7 @@ Rectangle {
             Text {
               anchors.centerIn: wallpaperGrid
               visible: hub.loading
-              text: "Memuat wallpaper..."
+              text: "Loading wallpapers..."
               color: pal.dim
               font.pixelSize: 11
             }
@@ -2384,7 +2384,7 @@ Rectangle {
                     Text {
                       width: parent.width - 24
                       anchors.verticalCenter: parent.verticalCenter
-                      text: "Hanya favorit"
+                      text: "Favorites only"
                       color: slideshowFavRow.selected ? pal.accent : pal.fg
                       font.pixelSize: 11
                     }

@@ -117,7 +117,7 @@ PanelWindow {
 
       Text {
         anchors.horizontalCenter: parent.horizontalCenter
-        text: osd.isMuted ? "Bisukan" : osd.volumePercent + "%"
+        text: osd.isMuted ? "Muted" : osd.volumePercent + "%"
         font.pixelSize: 13
         font.weight: Font.Medium
         color: osd.isMuted ? pal.dim : pal.fg

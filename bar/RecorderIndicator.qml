@@ -26,7 +26,7 @@ Item {
 
     Text {
       anchors.verticalCenter: parent.verticalCenter
-      text: Recorder.formatElapsed(Recorder.elapsed) + (Recorder.paused ? " (jeda)" : "") + (Recorder.audioEnabled ? " • audio" : "")
+      text: Recorder.formatElapsed(Recorder.elapsed) + (Recorder.paused ? " (paused)" : "") + (Recorder.audioEnabled ? " • audio" : "")
       color: pal.fg
       font.pixelSize: 11
       font.weight: Font.Medium
@@ -47,7 +47,7 @@ Item {
 
   HoverTip {
     anchorItem: root
-    text: "Rekam layar — klik kiri berhenti, klik kanan jeda/lanjut" + (Recorder.currentFile !== "" ? "\n" + Recorder.currentFile : "")
+    text: "Screen recording — left click stops, right click pauses/resumes" + (Recorder.currentFile !== "" ? "\n" + Recorder.currentFile : "")
     visible: recMouse.containsMouse
   }
 }

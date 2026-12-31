@@ -418,7 +418,7 @@ Singleton {
       settings.reminders = list
       settings.saveState()
     }
-    settings.icsMessage = added > 0 ? ("Impor " + added + " pengingat") : "Tidak ada VEVENT yang bisa diimpor"
+    settings.icsMessage = added > 0 ? ("Imported " + added + " reminder" + (added === 1 ? "" : "s")) : "No importable VEVENTs found"
   }
 
   function clearReminders() {

@@ -119,7 +119,7 @@ PanelWindow {
             spacing: 2
 
             Text {
-              text: "Autentikasi diperlukan"
+              text: "Authentication required"
               color: Theme.fg
               font.pixelSize: 15
               font.weight: Font.DemiBold
@@ -147,14 +147,14 @@ PanelWindow {
         Text {
           width: parent.width
           visible: !!dialog.flow?.failed
-          text: "Autentikasi gagal, silakan coba lagi."
+          text: "Authentication failed, please try again."
           color: "#ffb4ab"
           font.pixelSize: 11
         }
 
         Text {
           visible: dialog.flow?.isResponseRequired ?? false
-          text: String(dialog.flow?.inputPrompt ?? "Sandi")
+          text: String(dialog.flow?.inputPrompt ?? "Password")
           color: Theme.fg
           font.pixelSize: 11
         }
@@ -191,7 +191,7 @@ PanelWindow {
             Text {
               anchors { left: parent.left; verticalCenter: parent.verticalCenter }
               visible: passwordInput.text.length === 0
-              text: dialog.flow?.inputPrompt ?? "Sandi"
+              text: dialog.flow?.inputPrompt ?? "Password"
               color: Theme.dim
               font.pixelSize: 12
             }
@@ -212,7 +212,7 @@ PanelWindow {
 
             Text {
               anchors.centerIn: parent
-              text: "Batal"
+              text: "Cancel"
               color: Theme.fg
               font.pixelSize: 12
             }
@@ -238,7 +238,7 @@ PanelWindow {
 
             Text {
               anchors.centerIn: parent
-              text: "Autentikasi"
+              text: "Authenticate"
               color: Theme.bg
               font.pixelSize: 12
               font.weight: Font.DemiBold

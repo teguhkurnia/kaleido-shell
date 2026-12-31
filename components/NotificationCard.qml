@@ -157,8 +157,8 @@ Rectangle {
           anchorItem: muteBtn
           visible: muteMouse.containsMouse
           text: Notifier.isAppMuted(card.notification?.appName)
-            ? "Aktifkan notifikasi aplikasi ini"
-            : "Bisukan notifikasi aplikasi ini"
+            ? "Enable notifications for this app"
+            : "Mute notifications for this app"
         }
       }
 
@@ -186,7 +186,7 @@ Rectangle {
         HoverTip {
           anchorItem: closeBtn
           visible: closeMouse.containsMouse
-          text: "Tutup notifikasi"
+          text: "Close notification"
         }
       }
     }

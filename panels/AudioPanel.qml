@@ -240,7 +240,7 @@ Item {
 
           Text {
             visible: panel.appStreams.length > 0
-            text: "Per aplikasi"
+            text: "Per-app"
             color: pal.dim
             font.pixelSize: 10
           }
@@ -292,7 +292,7 @@ Item {
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         topPadding: 24
-        text: "Tidak ada perangkat audio"
+        text: "No audio devices"
         color: pal.dim
         font.pixelSize: 11
       }

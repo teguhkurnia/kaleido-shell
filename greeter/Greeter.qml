@@ -25,8 +25,8 @@ FloatingWindow {
   property string clockText: "--:--"
   property string dateText: "-"
 
-  readonly property var daysId: ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
-  readonly property var monthsId: ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+  readonly property var daysId: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+  readonly property var monthsId: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
   function pad(n) {
     return n < 10 ? "0" + n : String(n)
@@ -42,31 +42,31 @@ FloatingWindow {
   function friendlyError(msg) {
     const raw = String(msg ?? "").trim()
     if (raw === "") return ""
-    if (/login incorrect/i.test(raw)) return "Sandi salah"
-    if (/authentication failure/i.test(raw)) return "Autentikasi gagal"
-    if (/timed out|timeout/i.test(raw)) return "Waktu autentikasi habis"
+    if (/login incorrect/i.test(raw)) return "Incorrect password"
+    if (/authentication failure/i.test(raw)) return "Authentication failed"
+    if (/timed out|timeout/i.test(raw)) return "Authentication timed out"
     return raw
   }
 
   function submit() {
     if (!Greetd.available) {
-      greeter.error = "Layanan greetd tidak tersedia"
+      greeter.error = "greetd service unavailable"
       return
     }
     if (greeter.busy || greeter.launching) return
     const u = String(greeter.username ?? "").trim()
     if (u === "") {
-      greeter.error = "Masukkan nama pengguna"
+      greeter.error = "Enter username"
       usernameInput.forceActiveFocus()
       return
     }
     if (greeter.password === "") {
-      greeter.error = "Masukkan sandi"
+      greeter.error = "Enter password"
       passwordInput.forceActiveFocus()
       return
     }
     greeter.error = ""
-    greeter.status = "Memeriksa..."
+    greeter.status = "Checking..."
     greeter.pendingUser = u
     greeter.submittedPassword = greeter.password
     greeter.promptPending = true
@@ -84,12 +84,12 @@ FloatingWindow {
 
     function onAuthMessage(message, error, responseRequired, echoResponse) {
       if (error) {
-        greeter.error = greeter.friendlyError(message) || "Autentikasi gagal"
+        greeter.error = greeter.friendlyError(message) || "Authentication failed"
         greeter.status = ""
         return
       }
       if (responseRequired) {
-        greeter.status = String(message ?? "").trim() || "Memeriksa..."
+        greeter.status = String(message ?? "").trim() || "Checking..."
         if (greeter.promptPending) {
           greeter.promptPending = false
           Greetd.respond(echoResponse ? greeter.pendingUser : greeter.submittedPassword)
@@ -103,7 +103,7 @@ FloatingWindow {
       greeter.busy = false
       greeter.launching = false
       greeter.promptPending = false
-      greeter.error = greeter.friendlyError(message) || "Sandi salah"
+      greeter.error = greeter.friendlyError(message) || "Incorrect password"
       greeter.status = ""
       greeter.password = ""
       passwordInput.text = ""
@@ -116,7 +116,7 @@ FloatingWindow {
       greeter.launching = true
       greeter.busy = true
       greeter.error = ""
-      greeter.status = "Berhasil masuk — memulai Hyprland..."
+      greeter.status = "Signed in — starting Hyprland..."
       Greetd.launch(
         ["/usr/sbin/uwsm", "start", "-e", "-D", "Hyprland", "hyprland.desktop"],
         [
@@ -132,7 +132,7 @@ FloatingWindow {
       greeter.busy = false
       greeter.launching = false
       greeter.promptPending = false
-      greeter.error = greeter.friendlyError(errorMessage) || "Terjadi kesalahan greetd"
+      greeter.error = greeter.friendlyError(errorMessage) || "greetd error occurred"
       greeter.status = ""
       greeter.resetFocus()
     }
@@ -273,7 +273,7 @@ FloatingWindow {
             }
 
             Text {
-              text: "Masuk ke sesi Hyprland"
+              text: "Sign in to Hyprland session"
               color: greeter.colDim
               font.family: "Noto Sans"
               font.pixelSize: 11
@@ -284,7 +284,7 @@ FloatingWindow {
         Item { width: 1; height: 2 }
 
         Text {
-          text: "Pengguna"
+          text: "Username"
           color: greeter.colDim
           font.family: "Noto Sans"
           font.pixelSize: 11
@@ -327,7 +327,7 @@ FloatingWindow {
           Text {
             anchors { left: parent.left; leftMargin: 40; verticalCenter: parent.verticalCenter }
             visible: usernameInput.text.length === 0
-            text: "Nama pengguna"
+            text: "Username"
             color: greeter.colDim
             font.family: "Noto Sans"
             font.pixelSize: 13
@@ -335,7 +335,7 @@ FloatingWindow {
         }
 
         Text {
-          text: "Sandi"
+          text: "Password"
           color: greeter.colDim
           font.family: "Noto Sans"
           font.pixelSize: 11
@@ -379,7 +379,7 @@ FloatingWindow {
           Text {
             anchors { left: parent.left; leftMargin: 40; verticalCenter: parent.verticalCenter }
             visible: passwordInput.text.length === 0
-            text: "Masukkan sandi"
+            text: "Enter password"
             color: greeter.colDim
             font.family: "Noto Sans"
             font.pixelSize: 13
@@ -449,8 +449,8 @@ FloatingWindow {
             Text {
               anchors.verticalCenter: parent.verticalCenter
               text: greeter.launching
-                ? "Memulai sesi..."
-                : (greeter.busy ? "Memeriksa..." : "Masuk")
+                ? "Starting session..."
+                : (greeter.busy ? "Checking..." : "Sign in")
               color: greeter.colBg
               font.family: "Noto Sans"
               font.pixelSize: 13
@@ -470,7 +470,7 @@ FloatingWindow {
 
         Text {
           anchors.horizontalCenter: parent.horizontalCenter
-          text: Greetd.available ? "Hyprland (UWSM)  •  Tekan Enter untuk masuk" : "Menunggu socket greetd..."
+          text: Greetd.available ? "Hyprland (UWSM)  •  Press Enter to sign in" : "Waiting for greetd socket..."
           color: greeter.colDim
           font.family: "Noto Sans"
           font.pixelSize: 10

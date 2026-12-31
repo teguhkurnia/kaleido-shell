@@ -157,7 +157,7 @@ Singleton {
             width: width,
             height: height,
             orientation: (width > 0 && height > 0) ? (width >= height ? "landscape" : "portrait") : "unknown",
-            resolution: (width > 0 && height > 0) ? (width + "x" + height) : "Lokal",
+            resolution: (width > 0 && height > 0) ? (width + "x" + height) : "Local",
             source: "local",
             mtime: mtime
           })

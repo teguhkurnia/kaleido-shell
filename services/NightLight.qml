@@ -36,7 +36,7 @@ Singleton {
       nl.activeTemperature = temp
       const ok = sunProc.exec(["hyprsunset", "-t", String(temp)])
       if (ok) nl.active = true
-      else nl.error = "Gagal memulai hyprsunset"
+      else nl.error = "Failed to start hyprsunset"
     } else {
       if (nl.active) nl.stop()
     }

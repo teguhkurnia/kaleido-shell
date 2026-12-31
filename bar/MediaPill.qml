@@ -59,7 +59,7 @@ Item {
       text: {
         const title = String(root.player?.trackTitle ?? "")
         const artist = String(root.player?.trackArtist ?? "")
-        if (title === "") return "Tidak ada media"
+        if (title === "") return "No media playing"
         return root.showArtist && artist !== "" ? title + " - " + artist : title
       }
     }
@@ -196,7 +196,7 @@ Item {
           Text {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: root.hasPlayer ? (root.player.trackTitle || "Tanpa judul") : "Tidak ada media"
+            text: root.hasPlayer ? (root.player.trackTitle || "Untitled") : "No media playing"
             color: pal.fg
             font.pixelSize: 15
             font.weight: Font.DemiBold
@@ -347,8 +347,8 @@ Item {
           Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.hasPlayer
-              ? "Spasi: putar/jeda • Esc tutup"
-              : "Esc atau klik luar untuk menutup"
+              ? "Space: play/pause • Esc to close"
+              : "Press Esc or click outside to close"
             color: pal.dim
             font.pixelSize: 10
           }

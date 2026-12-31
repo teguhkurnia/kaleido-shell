@@ -35,7 +35,7 @@ Singleton {
     if (ms <= 0) {
       rem.remainingText = ""
       Settings.setTimerEnd(0)
-      Quickshell.execDetached(["notify-send", "-a", "Kaleido", "Timer selesai", "Waktu timer habis."])
+      Quickshell.execDetached(["notify-send", "-a", "Kaleido", "Timer done", "Timer finished."])
       return
     }
     const total = Math.ceil(ms / 1000)
@@ -62,7 +62,7 @@ Singleton {
       const due = new Date(String(r.date ?? "") + "T" + String(r.time ?? "00:00") + ":00").getTime()
       if (!isNaN(due) && due <= now) {
         Quickshell.execDetached([
-          "notify-send", "-a", "Kaleido", "Pengingat",
+          "notify-send", "-a", "Kaleido", "Reminder",
           String(r.title ?? "") + " — " + String(r.time ?? "")
         ])
         const rep = String(r.repeat ?? "none")

@@ -744,8 +744,8 @@ PanelWindow {
 
               Repeater {
                 model: [
-                  { value: "classic", label: "Klasik", desc: "Topbar penuh dengan judul, workspace, jam, status lengkap, dan Pusat Kontrol kiri." },
-                  { value: "minimal", label: "Minimal", desc: "Topbar pill: workspace di kiri, media di tengah, aksi di kanan, dan jendela Settings tengah." }
+                  { value: "classic", label: "Classic", desc: "Full topbar with title, workspaces, clock, full status, and left-side Control Center." },
+                  { value: "minimal", label: "Minimal", desc: "Pill topbar: workspaces on the left, media in the center, actions on the right, and a centered Settings window." }
                 ]
 
                 Rectangle {

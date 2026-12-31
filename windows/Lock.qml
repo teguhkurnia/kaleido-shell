@@ -73,7 +73,7 @@ QtObject {
     id: pam
     config: "login"
     onCompleted: (result) => lock.handleCompleted(result)
-    onError: (error) => { lock.notice = "Error PAM: " + PamError.toString(error) }
+    onError: (error) => { lock.notice = "PAM error: " + PamError.toString(error) }
   }
 
   property Process wallProcess: Process {
@@ -116,7 +116,7 @@ QtObject {
 
   function startPam() {
     lock.checking = false
-    if (!pam.start()) lock.notice = "PAM tidak tersedia"
+    if (!pam.start()) lock.notice = "PAM unavailable"
   }
 
   // Kembalikan true jika respons terkirim ke PAM
@@ -135,9 +135,9 @@ QtObject {
     }
     lock.checking = false
     lock.failSignal += 1
-    if (result === PamResult.MaxTries) lock.notice = "Terlalu banyak percobaan"
-    else if (result === PamResult.Error) lock.notice = "Gagal memproses autentikasi"
-    else lock.notice = "Sandi salah"
+    if (result === PamResult.MaxTries) lock.notice = "Too many attempts"
+    else if (result === PamResult.Error) lock.notice = "Failed to process authentication"
+    else lock.notice = "Wrong password"
     lock.startPam()
   }
 
@@ -453,7 +453,7 @@ QtObject {
                   font.weight: Font.DemiBold
                 }
                 Text {
-                  text: "Sesi terkunci"
+                  text: "Session locked"
                   color: Theme.dim
                   font.pixelSize: 10
                 }
@@ -488,7 +488,7 @@ QtObject {
               Text {
                 anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
                 visible: passInput.text.length === 0 && !lock.checking
-                text: "Masukkan sandi"
+                text: "Enter password"
                 color: Theme.dim
                 font.pixelSize: 13
               }
@@ -517,7 +517,7 @@ QtObject {
               anchors.horizontalCenter: parent.horizontalCenter
               text: lock.notice !== ""
                 ? lock.notice
-                : (lock.checking ? "Memeriksa sandi..." : "Enter untuk membuka • Esc membersihkan")
+                : (lock.checking ? "Checking password..." : "Enter to unlock • Esc to clear")
               color: lock.notice !== "" ? Theme.accent : Theme.dim
               font.pixelSize: 11
             }

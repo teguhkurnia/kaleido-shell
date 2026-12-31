@@ -14,9 +14,9 @@ Item {
   property int viewYear: clock.date.getFullYear()
   property int viewMonth: clock.date.getMonth()
 
-  readonly property var hari: ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
-  readonly property var bulan: ["Januari", "Februari", "Maret", "April", "Mei", "Juni",
-    "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
+  readonly property var hari: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+  readonly property var bulan: ["January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"]
   readonly property var cells: root.buildCells(root.viewYear, root.viewMonth)
   readonly property real cellW: 328 / 7
   property string selectedDate: ""
@@ -34,8 +34,8 @@ Item {
     id: icsPickProc
     command: [
       "sh", "-c",
-      'zenity --file-selection --title="Pilih file ICS" --filename="$HOME/" 2>/dev/null || ' +
-      'yad --file --title="Pilih file ICS" 2>/dev/null'
+      'zenity --file-selection --title="Select ICS file" --filename="$HOME/" 2>/dev/null || ' +
+      'yad --file --title="Select ICS file" 2>/dev/null'
     ]
     stdout: StdioCollector {
       onStreamFinished: {
@@ -100,11 +100,11 @@ Item {
     const time = String(remTimeInput.text ?? "").trim()
     const title = String(remTitleInput.text ?? "").trim()
     if (!/^\d{2}:\d{2}$/.test(time)) {
-      root.remError = "Format jam harus HH:MM"
+      root.remError = "Time must be in HH:MM format"
       return
     }
     if (title === "") {
-      root.remError = "Tulis nama pengingat"
+      root.remError = "Enter a reminder name"
       return
     }
     const date = root.selectedDate !== "" ? root.selectedDate : root.isoDate(clock.date)
@@ -113,7 +113,7 @@ Item {
       remTitleInput.text = ""
       root.remError = ""
     } else {
-      root.remError = "Gagal menambah pengingat"
+      root.remError = "Failed to add reminder"
     }
   }
 
@@ -386,14 +386,14 @@ Item {
 
             Text {
               anchors.verticalCenter: parent.verticalCenter
-              text: "Hari ini: " + Qt.formatDateTime(clock.date, "dd/MM/yyyy")
+              text: "Today: " + Qt.formatDateTime(clock.date, "dd/MM/yyyy")
               color: pal.dim
               font.pixelSize: 10
             }
 
             Text {
               anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-              text: "Bulan ini"
+              text: "This month"
               color: todayMouse.containsMouse ? pal.accent : pal.dim
               font.pixelSize: 10
 
@@ -410,7 +410,7 @@ Item {
           Rectangle { width: parent.width; height: 1; color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08) }
 
           Text {
-            text: "Pengingat • " + (root.selectedDate !== "" ? root.selectedDate.split("-").reverse().join("/") : Qt.formatDateTime(clock.date, "dd/MM/yyyy"))
+            text: "Reminders • " + (root.selectedDate !== "" ? root.selectedDate.split("-").reverse().join("/") : Qt.formatDateTime(clock.date, "dd/MM/yyyy"))
             color: pal.fg
             font.pixelSize: 11
             font.weight: Font.DemiBold
@@ -473,7 +473,7 @@ Item {
                 Text {
                   anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                   visible: remTitleInput.text.length === 0
-                  text: "Nama pengingat..."
+                  text: "Reminder name..."
                   color: pal.dim
                   font.pixelSize: 11
                 }
@@ -483,7 +483,7 @@ Item {
             IconChip {
               icon: "add_alert"
               buttonSize: 28
-              tooltip: "Tambah pengingat"
+              tooltip: "Add reminder"
               onClicked: root.addReminderFromUI()
             }
           }
@@ -494,29 +494,29 @@ Item {
 
             Text {
               anchors.verticalCenter: parent.verticalCenter
-              text: "Ulangi"
+              text: "Repeat"
               color: pal.dim
               font.pixelSize: 10
             }
             PanelChip {
-              text: "Sekali"
+              text: "Once"
               active: root.remRepeat === "none"
               onClicked: root.remRepeat = "none"
             }
             PanelChip {
-              text: "Harian"
+              text: "Daily"
               active: root.remRepeat === "daily"
               onClicked: root.remRepeat = "daily"
             }
             PanelChip {
-              text: "Mingguan"
+              text: "Weekly"
               active: root.remRepeat === "weekly"
               onClicked: root.remRepeat = "weekly"
             }
             IconChip {
               icon: "upload_file"
               buttonSize: 24
-              tooltip: "Impor pengingat dari file .ics"
+              tooltip: "Import reminders from .ics file"
               onClicked: root.pickICS()
             }
           }
@@ -562,7 +562,7 @@ Item {
                 IconChip {
                   icon: "delete"
                   buttonSize: 22
-                  tooltip: "Hapus pengingat"
+                  tooltip: "Delete reminder"
                   onClicked: Settings.removeReminder(modelData.id)
                 }
               }
@@ -609,7 +609,7 @@ Item {
               visible: Reminders.timerActive
               icon: "cancel"
               buttonSize: 24
-              tooltip: "Batalkan timer"
+              tooltip: "Cancel timer"
               onClicked: Reminders.cancelTimer()
             }
           }

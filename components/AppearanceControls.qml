@@ -8,8 +8,8 @@ Column {
   property var pal: Theme.resolvePalette(parent)
 
   readonly property var modes: [
-    { label: "Gelap", value: "dark", icon: "dark_mode" },
-    { label: "Terang", value: "light", icon: "light_mode" }
+    { label: "Dark", value: "dark", icon: "dark_mode" },
+    { label: "Light", value: "light", icon: "light_mode" }
   ]
   readonly property var schemes: [
     { label: "Tonal Spot", value: "scheme-tonal-spot" },
@@ -55,15 +55,15 @@ Column {
         required property var modelData
         icon: modelData.icon
         active: root.pal.matugenMode === modelData.value
-        tooltip: "Mode palette: " + modelData.label
+        tooltip: "Palette mode: " + modelData.label
         onClicked: root.setMode(modelData.value)
       }
     }
 
     PanelChip {
-      text: "Jadwal 06:00–18:00"
+      text: "Schedule 06:00–18:00"
       active: root.pal.autoThemeSchedule
-      tooltip: "Jadwal tema otomatis: " + (root.pal.autoThemeSchedule ? "Ya" : "Tidak")
+      tooltip: "Auto theme schedule: " + (root.pal.autoThemeSchedule ? "Yes" : "No")
       onClicked: root.toggleThemeSchedule()
     }
   }
@@ -96,7 +96,7 @@ Column {
 
     Text {
       anchors.centerIn: parent
-      text: "Ikuti wallpaper"
+      text: "Follow wallpaper"
       color: root.pal.autoWallpaperPalette ? root.pal.bg : root.pal.fg
       font.pixelSize: 12
       font.weight: Font.DemiBold
@@ -121,22 +121,22 @@ Column {
     spacing: 6
 
     PanelChip {
-      text: "Klasik"
+      text: "Classic"
       active: Settings.layoutMode !== "minimal"
-      tooltip: "Topbar klasik + Pusat Kontrol kiri"
+      tooltip: "Classic topbar + left Control Center"
       onClicked: Settings.setLayoutMode("classic")
     }
     PanelChip {
       text: "Minimal"
       active: Settings.layoutMode === "minimal"
-      tooltip: "Topbar pill minimal + jendela Settings tengah"
+      tooltip: "Minimal pill topbar + centered Settings window"
       onClicked: Settings.setLayoutMode("minimal")
     }
   }
 
   Text {
     visible: (Settings.colorHistory ?? []).length > 0
-    text: "Warna terakhir"
+    text: "Recent colors"
     color: root.pal.dim
     font.pixelSize: 10
   }
@@ -190,7 +190,7 @@ Column {
 
         HoverTip {
           anchorItem: colorSwatch
-          text: "Salin " + colorSwatch.modelData
+          text: "Copy " + colorSwatch.modelData
           visible: swatchMouse.containsMouse
         }
       }

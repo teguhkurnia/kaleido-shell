@@ -13,11 +13,11 @@ Rectangle {
   property var pendingAction: null
 
   readonly property var actions: [
-    { label: "Kunci", icon: "lock", confirm: false, cmd: ["qs", "ipc", "call", "ui", "lock"] },
-    { label: "Logout", icon: "logout", confirm: true, confirmText: "Keluar dari sesi Hyprland?", cmd: ["hyprctl", "dispatch", "exit"] },
-    { label: "Tidur", icon: "bedtime", confirm: false, cmd: ["systemctl", "suspend"] },
-    { label: "Restart", icon: "restart_alt", confirm: true, confirmText: "Restart PC sekarang?", cmd: ["systemctl", "reboot"] },
-    { label: "Matikan", icon: "power_settings_new", confirm: true, confirmText: "Matikan PC sekarang?", cmd: ["systemctl", "poweroff"] }
+    { label: "Lock", icon: "lock", confirm: false, cmd: ["qs", "ipc", "call", "ui", "lock"] },
+    { label: "Log out", icon: "logout", confirm: true, confirmText: "Log out of Hyprland session?", cmd: ["hyprctl", "dispatch", "exit"] },
+    { label: "Suspend", icon: "bedtime", confirm: false, cmd: ["systemctl", "suspend"] },
+    { label: "Restart", icon: "restart_alt", confirm: true, confirmText: "Restart PC now?", cmd: ["systemctl", "reboot"] },
+    { label: "Power off", icon: "power_settings_new", confirm: true, confirmText: "Power off PC now?", cmd: ["systemctl", "poweroff"] }
   ]
 
   function closeModal() {
@@ -141,14 +141,14 @@ Rectangle {
             spacing: 4
             Text {
               anchors.horizontalCenter: parent.horizontalCenter
-              text: "Kontrol Daya"
+              text: "Power Controls"
               color: pal.fg
               font.pixelSize: 18
               font.weight: Font.DemiBold
             }
             Text {
               anchors.horizontalCenter: parent.horizontalCenter
-              text: "Klik di luar atau tekan Esc untuk batal"
+              text: "Click outside or press Esc to cancel"
               color: pal.dim
               font.pixelSize: 12
             }
@@ -226,7 +226,7 @@ Rectangle {
             }
             Text {
               anchors.horizontalCenter: parent.horizontalCenter
-              text: "Tekan Enter untuk lanjut atau Esc untuk batal"
+              text: "Press Enter to continue or Esc to cancel"
               color: pal.dim
               font.pixelSize: 12
             }
@@ -243,7 +243,7 @@ Rectangle {
               color: cancelMouse.containsMouse ? pal.dim : pal.card
               Text {
                 anchors.centerIn: parent
-                text: "Batal"
+                text: "Cancel"
                 color: pal.fg
                 font.pixelSize: 13
               }
@@ -263,7 +263,7 @@ Rectangle {
               color: confirmMouse.containsMouse ? pal.fg : pal.accent
               Text {
                 anchors.centerIn: parent
-                text: "Ya, " + (power.pendingAction?.label ?? "")
+                text: "Yes, " + (power.pendingAction?.label ?? "")
                 color: pal.bg
                 font.pixelSize: 13
                 font.weight: Font.DemiBold

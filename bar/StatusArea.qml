@@ -176,7 +176,7 @@ Row {
           status.batteryWarned = true
           Quickshell.execDetached([
             "notify-send", "-a", "Kaleido", "-u", "critical",
-            "Baterai lemah", pct + "% tersisa — segera hubungkan charger."
+            "Low battery", pct + "% remaining — connect charger now."
           ])
         }
       } else if (pct > 20 || charging) {
@@ -373,7 +373,7 @@ Row {
 
       HoverTip {
         anchorItem: idleIcon
-        text: "Tetap Terjaga aktif (klik untuk mematikan)"
+        text: "Keep awake active (click to turn off)"
         visible: idleMouse.containsMouse
       }
     }

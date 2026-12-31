@@ -88,12 +88,12 @@ Item {
   readonly property string batteryState: {
     if (!panel.battery) return ""
     switch (panel.battery.state) {
-      case UPowerDeviceState.Charging: return "Mengisi"
-      case UPowerDeviceState.Discharging: return "Mengosongkan"
-      case UPowerDeviceState.FullyCharged: return "Penuh"
-      case UPowerDeviceState.Empty: return "Kosong"
-      case UPowerDeviceState.PendingCharge: return "Menunggu isi"
-      case UPowerDeviceState.PendingDischarge: return "Menunggu kosong"
+      case UPowerDeviceState.Charging: return "Charging"
+      case UPowerDeviceState.Discharging: return "Discharging"
+      case UPowerDeviceState.FullyCharged: return "Full"
+      case UPowerDeviceState.Empty: return "Empty"
+      case UPowerDeviceState.PendingCharge: return "Pending charge"
+      case UPowerDeviceState.PendingDischarge: return "Pending discharge"
       default: return ""
     }
   }
@@ -103,15 +103,15 @@ Item {
     const parts = []
     const full = Number(panel.battery.energyFull ?? 0)
     const design = Number(panel.battery.energyFullDesign ?? 0)
-    if (full > 0 && design > 0) parts.push("Kesehatan " + Math.round(100 * full / design) + "%")
+    if (full > 0 && design > 0) parts.push("Health " + Math.round(100 * full / design) + "%")
     if (panel.battery.chargeCycles !== undefined && panel.battery.chargeCycles !== null && Number(panel.battery.chargeCycles) > 0)
-      parts.push("Siklus " + panel.battery.chargeCycles)
+      parts.push("Cycles " + panel.battery.chargeCycles)
     if (Number(panel.battery.energyRate ?? 0) > 0)
       parts.push((Number(panel.battery.energyRate) / 1000).toFixed(1) + " W")
     const toEmpty = Number(panel.battery.timeToEmpty ?? 0)
-    if (toEmpty > 0) parts.push("Sisa " + panel.formatDuration(toEmpty))
+    if (toEmpty > 0) parts.push("Remaining " + panel.formatDuration(toEmpty))
     const toFull = Number(panel.battery.timeToFull ?? 0)
-    if (toFull > 0) parts.push("Penuh " + panel.formatDuration(toFull))
+    if (toFull > 0) parts.push("Full in " + panel.formatDuration(toFull))
     if (panel.batteryState !== "") parts.unshift(panel.batteryState)
     return parts.join(" • ")
   }
@@ -120,7 +120,7 @@ Item {
     const total = Math.max(0, Math.floor(Number(sec) || 0))
     const h = Math.floor(total / 3600)
     const m = Math.floor((total % 3600) / 60)
-    if (h > 0) return h + "j " + m + "m"
+    if (h > 0) return h + "h " + m + "m"
     return m + "m"
   }
 
@@ -145,9 +145,9 @@ Item {
   }
 
   function powerLabel(value) {
-    if (value === "performance") return "Performa"
-    if (value === "balanced") return "Seimbang"
-    if (value === "power-saver") return "Hemat"
+    if (value === "performance") return "Performance"
+    if (value === "balanced") return "Balanced"
+    if (value === "power-saver") return "Power saver"
     return value
   }
 
@@ -168,7 +168,7 @@ Item {
   readonly property var metricItems: [
     { label: "RAM", value: panel.ramPercent + "%" },
     { label: "Disk", value: panel.diskPercent > 0 ? panel.diskPercent + "%" : "-" },
-    { label: "Suhu", value: panel.temps.length > 0 ? Math.round(panel.temps[0].value) + "°" : "-" },
+    { label: "Temp", value: panel.temps.length > 0 ? Math.round(panel.temps[0].value) + "°" : "-" },
     { label: "Load", value: panel.loadShort }
   ]
 
@@ -177,8 +177,8 @@ Item {
     const d = Math.floor(s / 86400)
     const h = Math.floor((s % 86400) / 3600)
     const m = Math.floor((s % 3600) / 60)
-    if (d > 0) return d + "h " + h + "j " + m + "m"
-    if (h > 0) return h + "j " + m + "m"
+    if (d > 0) return d + "d " + h + "h " + m + "m"
+    if (h > 0) return h + "h " + m + "m"
     return m + "m"
   }
 
@@ -196,7 +196,7 @@ Item {
       const m = line.match(/^\s*(Tctl|Tdie|edge|Composite|Sensor 1|Package id 0):\s+\+?([0-9.]+)\s*°C/)
       if (!m) continue
       const v = Math.round(Number(m[2]) * 10) / 10
-      let label = "Suhu"
+      let label = "Temp"
       if (chip.indexOf("nvme") !== -1) label = "NVMe"
       else if (chip.indexOf("amdgpu") !== -1 || chip.indexOf("radeon") !== -1) label = "GPU"
       else if (chip.indexOf("k10temp") !== -1 || chip.indexOf("zenpower") !== -1 || chip.indexOf("coretemp") !== -1) label = "CPU"
@@ -406,7 +406,7 @@ Item {
           spacing: 8
 
           Text {
-            text: "Profil daya"
+            text: "Power profile"
             color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.72)
             font.pixelSize: 11
             font.weight: Font.Medium
@@ -523,7 +523,7 @@ Item {
 
             Text {
               anchors.verticalCenter: parent.verticalCenter
-              text: "Proses teratas (CPU)"
+              text: "Top processes (CPU)"
               color: pal.fg
               font.pixelSize: 12
               font.weight: Font.DemiBold
@@ -542,7 +542,7 @@ Item {
                 spacing: 4
 
                 Text {
-                  text: "Buka btop"
+                  text: "Open btop"
                   color: pal.fg
                   font.pixelSize: 11
                 }
@@ -629,7 +629,7 @@ Item {
 
                 HoverTip {
                   anchorItem: killBtn
-                  text: "Hentikan " + modelData.name + " (SIGTERM)"
+                  text: "Stop " + modelData.name + " (SIGTERM)"
                   visible: killMouse.containsMouse
                 }
               }
@@ -656,7 +656,7 @@ Item {
           spacing: 8
 
           Text {
-            text: "Rekam layar"
+            text: "Screen recording"
             color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.72)
             font.pixelSize: 11
             font.weight: Font.Medium
@@ -670,14 +670,14 @@ Item {
               text: "Audio"
               icon: Recorder.audioEnabled ? "volume_up" : "volume_off"
               active: Recorder.audioEnabled
-              tooltip: "Rekam audio: " + (Recorder.audioEnabled ? "Ya" : "Tidak")
+              tooltip: "Record audio: " + (Recorder.audioEnabled ? "Yes" : "No")
               onClicked: Recorder.audioEnabled = !Recorder.audioEnabled
             }
             PanelChip {
-              text: "Penuh"
+              text: "Full"
               icon: "videocam"
               enabled: !Recorder.recording
-              tooltip: "Rekam layar penuh"
+              tooltip: "Record full screen"
               onClicked: Recorder.startFull()
             }
             PanelChip {
@@ -685,23 +685,23 @@ Item {
               text: "Area"
               icon: "crop_free"
               enabled: !Recorder.recording
-              tooltip: "Rekam area layar"
+              tooltip: "Record screen area"
               onClicked: Recorder.startRegion()
             }
             PanelChip {
               visible: Recorder.recording
-              text: Recorder.paused ? "Lanjut" : "Jeda"
+              text: Recorder.paused ? "Resume" : "Pause"
               icon: Recorder.paused ? "play_arrow" : "pause"
               active: Recorder.paused
-              tooltip: Recorder.paused ? "Lanjutkan rekaman" : "Jeda rekaman"
+              tooltip: Recorder.paused ? "Resume recording" : "Pause recording"
               onClicked: Recorder.togglePause()
             }
             PanelChip {
               visible: Recorder.recording
-              text: "Berhenti"
+              text: "Stop"
               icon: "stop_circle"
               active: true
-              tooltip: "Hentikan rekaman"
+              tooltip: "Stop recording"
               onClicked: Recorder.stop()
             }
           }
@@ -709,7 +709,7 @@ Item {
           Text {
             visible: Recorder.recording
             width: parent.width
-            text: (Recorder.paused ? "Dijeda" : "Merekam") + " • " + Recorder.formatElapsed(Recorder.elapsed)
+            text: (Recorder.paused ? "Paused" : "Recording") + " • " + Recorder.formatElapsed(Recorder.elapsed)
             color: pal.dim
             font.pixelSize: 10
             elide: Text.ElideMiddle
@@ -735,7 +735,7 @@ Item {
           spacing: 8
 
           Text {
-            text: "Jaringan dan Bluetooth"
+            text: "Network & Bluetooth"
             color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.72)
             font.pixelSize: 11
             font.weight: Font.Medium
@@ -753,13 +753,13 @@ Item {
               PanelChip {
                 icon: Networking.wifiEnabled ? "wifi" : "wifi_off"
                 active: Networking.wifiEnabled
-                tooltip: "Wi-Fi: " + (Networking.wifiEnabled ? "Ya" : "Tidak")
+                tooltip: "Wi-Fi: " + (Networking.wifiEnabled ? "Yes" : "No")
                 onClicked: panel.toggleWifi()
               }
               PanelChip {
                 icon: "radar"
                 active: !!panel.wifiDevice?.scannerEnabled
-                tooltip: "Scan Wi-Fi: " + (panel.wifiDevice?.scannerEnabled ? "Ya" : "Tidak")
+                tooltip: "Scan Wi-Fi: " + (panel.wifiDevice?.scannerEnabled ? "Yes" : "No")
                 onClicked: panel.toggleWifiScan()
               }
             }
@@ -776,7 +776,7 @@ Item {
                   text: String(modelData?.name ?? "") + (signal > 0 ? " • " + signal + "%" : "")
                   active: !!modelData?.connected
                   tooltip: "Wi-Fi: " + String(modelData?.name ?? "")
-                    + (modelData?.connected ? " (tersambung — klik untuk putus)" : " (klik untuk sambung)")
+                    + (modelData?.connected ? " (connected — click to disconnect)" : " (click to connect)")
                   onClicked: panel.chooseWifi(modelData)
                 }
               }
@@ -811,7 +811,7 @@ Item {
                 Text {
                   anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
                   visible: wifiPassInput.text.length === 0
-                  text: "Sandi Wi-Fi"
+                  text: "Wi-Fi password"
                   color: pal.dim
                   font.pixelSize: 11
                 }
@@ -820,7 +820,7 @@ Item {
               PanelChip {
                 icon: "login"
                 active: true
-                tooltip: "Hubungkan ke Wi-Fi"
+                tooltip: "Connect to Wi-Fi"
                 onClicked: panel.submitWifiPassword()
               }
             }
@@ -838,14 +838,14 @@ Item {
               PanelChip {
                 icon: panel.btAdapter?.enabled ? "bluetooth" : "bluetooth_disabled"
                 active: !!panel.btAdapter?.enabled
-                tooltip: "Bluetooth: " + (panel.btAdapter?.enabled ? "Ya" : "Tidak")
+                tooltip: "Bluetooth: " + (panel.btAdapter?.enabled ? "Yes" : "No")
                 onClicked: panel.toggleBt()
               }
               PanelChip {
                 icon: "radar"
                 active: !!panel.btAdapter?.discovering
                 enabled: !!panel.btAdapter?.enabled
-                tooltip: "Scan Bluetooth: " + (panel.btAdapter?.discovering ? "Ya" : "Tidak")
+                tooltip: "Scan Bluetooth: " + (panel.btAdapter?.discovering ? "Yes" : "No")
                 onClicked: panel.toggleBtScan()
               }
             }
@@ -858,10 +858,10 @@ Item {
                 model: panel.btDevices
                 PanelChip {
                   required property var modelData
-                  text: panel.btName(modelData) + (modelData?.connected ? " (tersambung)" : "")
+                  text: panel.btName(modelData) + (modelData?.connected ? " (connected)" : "")
                   active: !!modelData?.connected
                   tooltip: "Bluetooth: " + panel.btName(modelData)
-                    + (modelData?.connected ? " (klik untuk putus)" : " (klik untuk sambung)")
+                    + (modelData?.connected ? " (click to disconnect)" : " (click to connect)")
                   onClicked: panel.toggleBtDevice(modelData)
                 }
               }
@@ -891,7 +891,7 @@ Item {
 
           Text {
             anchors { right: chevronIdle.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-            text: Settings.idleDimMinutes + " • " + Settings.idleLockMinutes + " • " + Settings.idleSleepMinutes + " mnt"
+            text: Settings.idleDimMinutes + " • " + Settings.idleLockMinutes + " • " + Settings.idleSleepMinutes + " min"
             color: pal.dim
             font.pixelSize: 11
           }
@@ -926,7 +926,7 @@ Item {
 
           Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: "Jadwal tema"
+            text: "Theme schedule"
             color: pal.fg
             font.pixelSize: 12
           }
@@ -969,14 +969,14 @@ Item {
 
           Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: "Cadangan"
+            text: "Backup"
             color: pal.fg
             font.pixelSize: 12
           }
 
           Text {
             anchors { right: chevronBackup.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-            text: "Backup & pulihkan"
+            text: "Backup & restore"
             color: pal.dim
             font.pixelSize: 11
           }
@@ -1056,8 +1056,8 @@ Item {
           Text {
             anchors.verticalCenter: parent.verticalCenter
             text: panel.settingsPanel === "idle"
-              ? "Idle (menit)"
-              : (panel.settingsPanel === "backup" ? "Cadangan" : "Jadwal & tampilan")
+              ? "Idle (minutes)"
+              : (panel.settingsPanel === "backup" ? "Backup" : "Schedule & appearance")
             color: pal.fg
             font.pixelSize: 14
             font.weight: Font.DemiBold
@@ -1070,21 +1070,21 @@ Item {
           spacing: 5
 
           StepperRow {
-            label: "Redup"
+            label: "Dim"
             suffix: "m"
             minimum: 1; maximum: 60; step: 1
             value: Settings.idleDimMinutes
             onChanged: v => Settings.setIdleMinutes(v, Settings.idleLockMinutes, Settings.idleSleepMinutes)
           }
           StepperRow {
-            label: "Kunci"
+            label: "Lock"
             suffix: "m"
             minimum: 1; maximum: 120; step: 1
             value: Settings.idleLockMinutes
             onChanged: v => Settings.setIdleMinutes(Settings.idleDimMinutes, v, Settings.idleSleepMinutes)
           }
           StepperRow {
-            label: "Tidur"
+            label: "Sleep"
             suffix: "m"
             minimum: 1; maximum: 240; step: 1
             value: Settings.idleSleepMinutes
@@ -1097,32 +1097,32 @@ Item {
           width: parent.width
           spacing: 5
 
-          Text { text: "Jadwal tema"; color: pal.dim; font.pixelSize: 10 }
+          Text { text: "Theme schedule"; color: pal.dim; font.pixelSize: 10 }
           StepperRow {
-            label: "Terang mulai"
+            label: "Light start"
             suffix: ":00"
             minimum: 0; maximum: 23; step: 1
             value: Settings.themeLightStart
             onChanged: v => Settings.setThemeHours(v, Settings.themeDarkStart)
           }
           StepperRow {
-            label: "Gelap mulai"
+            label: "Dark start"
             suffix: ":00"
             minimum: 0; maximum: 23; step: 1
             value: Settings.themeDarkStart
             onChanged: v => Settings.setThemeHours(Settings.themeLightStart, v)
           }
 
-          Text { text: "DND otomatis"; color: pal.dim; font.pixelSize: 10 }
+          Text { text: "Auto DND"; color: pal.dim; font.pixelSize: 10 }
           StepperRow {
-            label: "Mulai"
+            label: "Start"
             suffix: ":00"
             minimum: 0; maximum: 23; step: 1
             value: Settings.dndStartHour
             onChanged: v => Settings.setDndHours(v, Settings.dndEndHour)
           }
           StepperRow {
-            label: "Selesai"
+            label: "End"
             suffix: ":00"
             minimum: 0; maximum: 23; step: 1
             value: Settings.dndEndHour
@@ -1131,21 +1131,21 @@ Item {
 
           Text { text: "Night light"; color: pal.dim; font.pixelSize: 10 }
           StepperRow {
-            label: "Suhu"
+            label: "Temperature"
             suffix: "K"
             minimum: 2500; maximum: 6500; step: 250
             value: Settings.nightLightTemperature
             onChanged: v => Settings.setNightLight(undefined, undefined, v)
           }
           StepperRow {
-            label: "Mulai"
+            label: "Start"
             suffix: ":00"
             minimum: 0; maximum: 23; step: 1
             value: Settings.nightLightStart
             onChanged: v => Settings.setNightLight(undefined, undefined, undefined, v, Settings.nightLightEnd)
           }
           StepperRow {
-            label: "Selesai"
+            label: "End"
             suffix: ":00"
             minimum: 0; maximum: 23; step: 1
             value: Settings.nightLightEnd
@@ -1160,7 +1160,7 @@ Item {
 
           Text {
             width: parent.width
-            text: "Simpan pengaturan saat ini ke settings.json.bak atau pulihkan dari cadangan terakhir."
+            text: "Save current settings to settings.json.bak or restore from the last backup."
             color: pal.dim
             font.pixelSize: 11
             wrapMode: Text.Wrap
@@ -1171,15 +1171,15 @@ Item {
             spacing: 6
 
             PanelChip {
-              text: "Backup pengaturan"
+              text: "Back up settings"
               icon: "save"
-              tooltip: "Simpan cadangan ke settings.json.bak"
+              tooltip: "Save backup to settings.json.bak"
               onClicked: Settings.backupState()
             }
             PanelChip {
-              text: "Pulihkan"
+              text: "Restore"
               icon: "restore"
-              tooltip: "Pulihkan pengaturan dari settings.json.bak"
+              tooltip: "Restore settings from settings.json.bak"
               onClicked: Settings.restoreState()
             }
           }

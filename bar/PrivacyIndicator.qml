@@ -86,7 +86,7 @@ Row {
 
     HoverTip {
       anchorItem: parent
-      text: "Mikrofon sedang digunakan"
+      text: "Microphone in use"
       visible: micMouse.containsMouse
     }
   }
@@ -117,7 +117,7 @@ Row {
 
     HoverTip {
       anchorItem: parent
-      text: "Kamera sedang digunakan"
+      text: "Camera in use"
       visible: camMouse.containsMouse
     }
   }
@@ -148,7 +148,7 @@ Row {
 
     HoverTip {
       anchorItem: parent
-      text: "Layar sedang dibagikan / direkam"
+      text: "Screen is being shared / recorded"
       visible: shareMouse.containsMouse
     }
   }

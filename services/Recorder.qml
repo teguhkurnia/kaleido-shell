@@ -61,7 +61,7 @@ Singleton {
       : ["sh", "-c", 'mkdir -p "$HOME/Videos" && exec wf-recorder' + audio + ' -f "$1"', "sh", file]
     const ok = recProc.exec(args)
     if (!ok) {
-      recorder.error = "Gagal memulai wf-recorder"
+      recorder.error = "Failed to start wf-recorder"
       recorder.recording = false
       return
     }
@@ -140,7 +140,7 @@ Singleton {
       recorder.paused = false
       recorder.elapsed = 0
       if (exitCode !== 0 && !recorder.stopping)
-        recorder.error = "wf-recorder berhenti dengan error"
+        recorder.error = "wf-recorder stopped with an error"
       recorder.stopping = false
       recTimer.stop()
     }
