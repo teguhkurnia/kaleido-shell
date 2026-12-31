@@ -1356,8 +1356,6 @@ Rectangle {
 
               CompactSection {
                 title: "Sumber"
-                summary: (hub.source === "local" ? "Lokal" : (hub.source === "wallhaven" ? "Wallhaven" : "Alpha Coders"))
-                  + " • " + (hub.monitor === "all" ? "Semua" : hub.monitor)
 
                 Flow {
                   width: parent.width
@@ -1431,8 +1429,6 @@ Rectangle {
 
               CompactSection {
                 title: "Urutan"
-                summary: (hub.sort === "top" ? "Teratas" : (hub.sort === "new" ? "Terbaru" : "Acak"))
-                  + " • " + (hub.orientation === "all" ? "Semua" : (hub.orientation === "landscape" ? "Lanskap" : "Portrait"))
 
                 Flow {
                   width: parent.width
@@ -1472,9 +1468,6 @@ Rectangle {
 
               CompactSection {
                 title: "Tampilan"
-                summary: (pal.matugenMode === "dark" ? "Gelap" : "Terang")
-                  + " • " + String(pal.matugenType ?? "").replace("scheme-", "")
-                  + (pal.autoWallpaperPalette ? " • Ikuti wallpaper" : "")
 
                 Flow {
                   width: parent.width
