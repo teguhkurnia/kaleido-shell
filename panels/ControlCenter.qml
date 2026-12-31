@@ -2336,6 +2336,52 @@ Rectangle {
                     }
                   }
                 }
+
+                Rectangle {
+                  width: parent.width
+                  height: 1
+                  color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
+                }
+
+                Rectangle {
+                  id: slideshowFavRow
+                  readonly property bool selected: Settings.slideshowFavoritesOnly
+                  width: parent.width
+                  height: 34
+                  radius: 9
+                  color: favSlideMouse.containsMouse || favSlideMouse.pressed
+                    ? Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.1)
+                    : (selected ? Qt.rgba(pal.accent.r, pal.accent.g, pal.accent.b, 0.16) : "transparent")
+
+                  Row {
+                    anchors { left: parent.left; leftMargin: 10; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                    spacing: 8
+
+                    Text {
+                      width: parent.width - 24
+                      anchors.verticalCenter: parent.verticalCenter
+                      text: "Hanya favorit"
+                      color: slideshowFavRow.selected ? pal.accent : pal.fg
+                      font.pixelSize: 11
+                    }
+                    Text {
+                      visible: slideshowFavRow.selected
+                      anchors.verticalCenter: parent.verticalCenter
+                      text: "check"
+                      font.family: "Material Symbols Rounded"
+                      font.pixelSize: 15
+                      color: pal.accent
+                    }
+                  }
+
+                  MouseArea {
+                    id: favSlideMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Settings.setSlideshowFavoritesOnly(!Settings.slideshowFavoritesOnly)
+                  }
+                }
               }
             }
           }

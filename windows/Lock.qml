@@ -21,6 +21,42 @@ QtObject {
     const list = Mpris.players?.values ?? []
     return list.find(p => p.isPlaying) ?? list.find(p => p.trackTitle) ?? list[0] ?? null
   }
+  readonly property bool hasMedia: player !== null && (String(player?.trackTitle ?? "") !== "" || !!player?.isPlaying)
+  readonly property real trackLength: player !== null ? Number(player.length ?? 0) : 0
+  readonly property real trackPosition: player !== null ? Number(player.position ?? 0) : 0
+  readonly property real progress: trackLength > 0 ? Math.max(0, Math.min(1, trackPosition / trackLength)) : 0
+  readonly property string artSource: {
+    const u = String(player?.trackArtUrl ?? "")
+    if (u === "") return ""
+    if (u.startsWith("file:") || u.startsWith("http://") || u.startsWith("https://") || u.startsWith("image:")) return u
+    if (u.startsWith("/")) return "file://" + u
+    return u
+  }
+
+  function seekRatio(ratio) {
+    const p = lock.player
+    if (!p || !p.canSeek || !p.positionSupported || !p.lengthSupported) return
+    if (lock.trackLength <= 0) return
+    p.position = Math.max(0, Math.min(1, ratio)) * lock.trackLength
+    p.positionChanged()
+  }
+
+  function formatTime(seconds) {
+    const s = Math.max(0, Math.floor(Number(seconds) || 0))
+    const h = Math.floor(s / 3600)
+    const m = Math.floor((s % 3600) / 60)
+    const sec = s % 60
+    const mm = (h > 0 && m < 10 ? "0" : "") + m
+    const ss = (sec < 10 ? "0" : "") + sec
+    return h > 0 ? h + ":" + mm + ":" + ss : m + ":" + ss
+  }
+
+  property Timer mediaTimer: Timer {
+    interval: 1000
+    repeat: true
+    running: lock.active && lock.player !== null && !!lock.player?.isPlaying && !!lock.player?.positionSupported
+    onTriggered: if (lock.player) lock.player.positionChanged()
+  }
   readonly property bool hasBattery: !!UPower.displayDevice?.isLaptopBattery
   readonly property int batteryPercent: Math.round((UPower.displayDevice?.percentage ?? 0) * 100)
   readonly property int notificationCount: (Notifier.history?.length ?? 0) + (Notifier.persistedOnly?.length ?? 0)
@@ -66,6 +102,7 @@ QtObject {
     lock.failSignal = 0
     lock.active = true
     lock.startPam()
+    if (lock.player) lock.player.positionChanged()
     if (!wallProc.running) wallProc.running = true
   }
 
@@ -192,26 +229,61 @@ QtObject {
 
         // Kontrol media
         Rectangle {
-          visible: lock.player !== null && String(lock.player?.trackTitle ?? "") !== ""
+          visible: lock.hasMedia
           anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 72 }
-          width: Math.min(420, parent.width - 80)
-          height: 78
+          width: Math.min(480, parent.width - 80)
+          height: 112
           radius: 20
           color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.86)
           border.width: 1
           border.color: Theme.card
 
+          MouseArea {
+            anchors.fill: parent
+            onPressed: mouse.accepted = true
+          }
+
           Row {
-            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 18; rightMargin: 14 }
-            spacing: 10
+            id: mediaRow
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 14; rightMargin: 14 }
+            spacing: 12
+
+            Rectangle {
+              id: lockArt
+              width: 76
+              height: 76
+              radius: 14
+              color: Theme.card
+              anchors.verticalCenter: parent.verticalCenter
+
+              Image {
+                id: lockArtImage
+                anchors.centerIn: parent
+                width: 68
+                height: 68
+                source: lock.hasMedia ? lock.artSource : ""
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                visible: status === Image.Ready
+              }
+              Text {
+                anchors.centerIn: parent
+                visible: !lockArtImage.visible
+                text: "music_note"
+                font.family: "Material Symbols Rounded"
+                font.pixelSize: 30
+                color: Theme.accent
+              }
+            }
 
             Column {
-              width: parent.width - 118
+              width: parent.width - lockArt.width - lockControls.width - mediaRow.spacing * 2
               anchors.verticalCenter: parent.verticalCenter
-              spacing: 2
+              spacing: 3
+
               Text {
                 width: parent.width
-                text: lock.player?.trackTitle || ""
+                text: lock.player?.trackTitle || "Media"
                 color: Theme.fg
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
@@ -219,14 +291,70 @@ QtObject {
               }
               Text {
                 width: parent.width
-                text: lock.player?.trackArtist || ""
+                text: (lock.player?.trackArtist || "") + (String(lock.player?.trackAlbum ?? "") !== "" ? " • " + lock.player.trackAlbum : "")
                 color: Theme.dim
                 font.pixelSize: 10
                 elide: Text.ElideRight
               }
+
+              Row {
+                width: parent.width
+                spacing: 6
+
+                Text {
+                  id: lockPosText
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: lock.formatTime(lock.trackPosition)
+                  color: Theme.dim
+                  font.pixelSize: 9
+                }
+
+                Item {
+                  width: parent.width - lockPosText.width - lockLenText.width - 12
+                  height: 16
+                  anchors.verticalCenter: parent.verticalCenter
+
+                  Rectangle {
+                    id: lockTrack
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    height: 6
+                    radius: 3
+                    color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.14)
+
+                    Rectangle {
+                      width: parent.width * lock.progress
+                      height: parent.height
+                      radius: 3
+                      color: Theme.accent
+                    }
+                  }
+
+                  MouseArea {
+                    anchors.fill: parent
+                    enabled: !!lock.player?.canSeek && !!lock.player?.positionSupported && !!lock.player?.lengthSupported
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onPressed: mouse => {
+                      if (enabled) lock.seekRatio(mouse.x / Math.max(1, lockTrack.width))
+                    }
+                    onPositionChanged: mouse => {
+                      if (pressed && enabled) lock.seekRatio(mouse.x / Math.max(1, lockTrack.width))
+                    }
+                  }
+                }
+
+                Text {
+                  id: lockLenText
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: lock.formatTime(lock.trackLength)
+                  color: Theme.dim
+                  font.pixelSize: 9
+                }
+              }
             }
 
             Row {
+              id: lockControls
               spacing: 8
               anchors.verticalCenter: parent.verticalCenter
 

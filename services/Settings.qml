@@ -21,6 +21,7 @@ Singleton {
 
   property bool slideshowEnabled: false
   property int slideshowMinutes: 15
+  property bool slideshowFavoritesOnly: false
   property string wallpaperSource: "local"
   property string wallpaperSort: "top"
   property string wallpaperMonitor: "all"
@@ -111,6 +112,7 @@ Singleton {
         const w = d.wallpaper ?? {}
         settings.slideshowEnabled = !!w.slideshow
         settings.slideshowMinutes = Number(w.intervalMinutes ?? 15)
+        settings.slideshowFavoritesOnly = !!w.slideshowFavorites
         settings.wallpaperSource = String(w.source ?? "local")
         settings.wallpaperSort = String(w.sort ?? "top")
         settings.wallpaperMonitor = String(w.monitor ?? "all")
@@ -158,6 +160,7 @@ Singleton {
       wallpaper: {
         slideshow: settings.slideshowEnabled,
         intervalMinutes: settings.slideshowMinutes,
+        slideshowFavorites: settings.slideshowFavoritesOnly,
         source: settings.wallpaperSource,
         sort: settings.wallpaperSort,
         monitor: settings.wallpaperMonitor,
@@ -250,6 +253,11 @@ Singleton {
   function setSlideshow(enabled, minutes) {
     settings.slideshowEnabled = !!enabled
     if (minutes !== undefined) settings.slideshowMinutes = Number(minutes)
+    settings.saveState()
+  }
+
+  function setSlideshowFavoritesOnly(enabled) {
+    settings.slideshowFavoritesOnly = !!enabled
     settings.saveState()
   }
 

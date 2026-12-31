@@ -16,6 +16,7 @@ Singleton {
   property string pendingOnlineTarget: ""
   readonly property bool slideshowEnabled: Settings.slideshowEnabled
   readonly property int slideshowMinutes: Settings.slideshowMinutes
+  readonly property bool slideshowFavoritesOnly: Settings.slideshowFavoritesOnly
   property string currentPath: ""
   property bool pendingSlideAfterScan: false
   property string pendingSlide: ""
@@ -86,8 +87,11 @@ Singleton {
   }
 
   function nextSlide() {
-    const poolAll = (local.items ?? []).concat(local.onlinePool ?? [])
+    const allSources = (local.items ?? []).concat(local.onlinePool ?? [])
+    const favOnly = local.slideshowFavoritesOnly
+    const poolAll = favOnly ? allSources.filter(it => local.isFavorite(it.path)) : allSources
     if (poolAll.length === 0) {
+      if (favOnly) return
       local.pendingSlideAfterScan = true
       local.scan()
       return
