@@ -1413,10 +1413,21 @@ Item {
     Rectangle {
       id: audioMenuCard
       readonly property Item sourceItem: panel.audioMenu === "input" ? inputSelector : outputSelector
-      readonly property point sourcePos: sourceItem ? sourceItem.mapToItem(panel, 0, 0) : Qt.point(0, 0)
-      width: Math.min(panel.width - 28, Math.max(220, sourceItem ? sourceItem.width : 220))
+      readonly property point sourcePos: {
+        const it = sourceItem
+        if (!it) return Qt.point(0, 0)
+        let p = it
+        while (p && p !== panel) {
+          p.x
+          p.y
+          p = p.parent
+        }
+        flick.contentY
+        return it.mapToItem(panel, 0, 0)
+      }
+      width: sourceItem ? Math.min(panel.width - sourcePos.x, sourceItem.width) : 220
       height: Math.min(280, menuCol.implicitHeight + 16)
-      x: Math.max(14, Math.min(panel.width - width - 14, sourcePos.x))
+      x: sourcePos.x
       y: Math.max(8, Math.min(panel.height - height - 8, sourcePos.y + (sourceItem ? sourceItem.height : 40) + 6))
       radius: 14
       color: pal.card
