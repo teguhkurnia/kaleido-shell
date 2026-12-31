@@ -74,6 +74,20 @@ qs ipc call notif clear
 
 ## Pemasangan
 
+### Instal cepat
+
+```bash
+git clone git@github.com:teguhkurnia/kaleido-shell.git
+cd kaleido-shell
+./install.sh
+# atau sekaligus pasang dependensi wajib Arch:
+./install.sh --install-deps
+```
+
+`install.sh` menyalin repo ke `~/.config/quickshell` (config lama di-backup; `settings.json` yang ada dipertahankan), memasang `kaleido-qs-compat.sh`, `kaleido-quickshell.sh`, dan `setup-kaleido-greetd.sh` ke `~/.local/bin`, serta membuat symlink kompatibilitas QuickShell-Shot. Jika repo sudah berada di `~/.config/quickshell`, penyalinan dilewati.
+
+### Manual
+
 1. Letakkan folder ini di `~/.config/quickshell` (konfigurasi `default` Quickshell).
 2. Jalankan shell lewat wrapper agar cek kompatibilitas Qt berjalan:
    ```bash
@@ -134,6 +148,8 @@ Struktur folder mengikuti domain: `shell.qml` tetap di root sebagai entry config
 ├── windows/         DesktopClock, VolumeOsd, BrightnessOsd, DimOverlay, NotificationPopups, Launcher, Lock, PolkitDialog
 ├── greeter/         Greeter.qml (standalone greetd config)
 ├── quickshell-shot/ shell.qml, shot/, bin/qsua-shot, quickshell-shot-open.sh, docs/, LICENSE, README.md, VERSION
+├── scripts/         kaleido-qs-compat.sh, kaleido-quickshell.sh, setup-kaleido-greetd.sh
+├── install.sh       installer config + helper + link QuickShell-Shot
 ├── assets/          screenshot.png
 ├── README.md, AGENTS.md, .gitignore
 └── settings.json    runtime (gitignored)
@@ -174,6 +190,9 @@ Nama file di tabel mengikuti folder pada struktur di atas (mis. `Theme.qml` → 
 | `quickshell-shot/shell.qml`, `quickshell-shot/shot/*` | QuickShell-Shot standalone (region/window/screen/picker/QR, anotasi, pin, toast); service sendiri via `qs -p .../quickshell-shot/shell.qml`, tidak dimuat oleh `shell.qml` default |
 | `quickshell-shot/bin/qsua-shot` | Binary Rust QuickShell-Shot v1.0.0 (patch `copy_temp`; copy via `wl-copy`, `Ctrl+C` di `ShotOverlay.qml`) |
 | `quickshell-shot/quickshell-shot-open.sh` | Launcher `shot open <mode>`; menghidupkan service QuickShell-Shot bila belum berjalan |
+| `install.sh` | Installer: salin config ke `~/.config/quickshell`, backup config lama, pasang helper ke `~/.local/bin`, link QuickShell-Shot; `--install-deps` memasang paket wajib Arch |
+| `scripts/kaleido-qs-compat.sh`, `scripts/kaleido-quickshell.sh` | Wrapper startup (`qs --private-check-compat` hanya saat versi Qt berubah) dan cek kompatibilitas Qt |
+| `scripts/setup-kaleido-greetd.sh` | Wizard opsional greetd + cage + greeter Quickshell (`greeter/Greeter.qml`) |
 | `DesktopClock.qml`, `Workspaces.qml`, `Pill.qml`, `BarIcon.qml`, `BarLabel.qml` | Jam desktop, pill workspace dan komponen kecil bar |
 
 Panduan pengembangan/AI ada di [`AGENTS.md`](AGENTS.md).

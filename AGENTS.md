@@ -97,6 +97,8 @@ Key invariants:
   windows/               standalone windows/overlays (import ../services; NotificationPopups also ../components)
   greeter/               standalone greeter/Greeter.qml (self-contained; copied alone by wizard)
   quickshell-shot/       standalone screenshot studio (shell.qml, shot/, bin/qsua-shot, quickshell-shot-open.sh, docs/)
+  scripts/               helper scripts (kaleido-qs-compat.sh, kaleido-quickshell.sh, setup-kaleido-greetd.sh)
+  install.sh             installer ke ~/.config/quickshell + ~/.local/bin + symlink QuickShell-Shot
   assets/                screenshot.png
   README.md, AGENTS.md, .gitignore, settings.json (runtime, gitignored)
   ```
@@ -110,7 +112,8 @@ Key invariants:
   - `services/`: all singletons listed above + `ScreenPalette.qml` + `qmldir`.
   - `greeter/`: `Greeter.qml`.
   - `quickshell-shot/`: standalone QuickShell-Shot config (`shell.qml` with `//@ pragma UseQApplication`, `shot/` module + `qmldir`, `bin/qsua-shot`, `quickshell-shot-open.sh`, `docs/`, `LICENSE`, `README.md`, `VERSION`); not loaded by root `shell.qml`.
-- External helper scripts live outside the repo in `~/.local/bin`: `kaleido-qs-compat.sh`, `kaleido-quickshell.sh`, `setup-kaleido-greetd.sh` (wizard source `~/.config/quickshell/greeter/Greeter.qml`). `~/.config/quickshell-shot`, `~/.local/bin/quickshell-shot-open.sh`, and `~/.local/bin/qsua-shot` are compatibility symlinks into `quickshell-shot/` in this repo.
+  - `scripts/`: helper sources `kaleido-qs-compat.sh`, `kaleido-quickshell.sh` (self-locating wrapper), `setup-kaleido-greetd.sh` (wizard uses `${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/greeter/Greeter.qml`); installed to `~/.local/bin` by `install.sh`.
+- `install.sh` is the canonical installer: copies config to `~/.config/quickshell` (backup old config, preserves `settings.json`; skips copy when source == target), installs `scripts/*.sh` to `~/.local/bin`, creates `~/.config/quickshell-shot` + `qsua-shot` + `quickshell-shot-open.sh` symlinks into repo `quickshell-shot/`, checks required commands, and with `--install-deps` installs missing required Arch packages via `pacman`. External helper files in `~/.local/bin` are installed copies; QuickShell-Shot paths there are compatibility symlinks into the repo.
 
 ## Development Commands
 
@@ -123,6 +126,7 @@ No build step — Quickshell interprets QML at runtime.
   - `qs ipc show`
   - `qs ipc call notif togglePanel|toggleDnd|getDnd|setDnd true|false|clear`
   - `qs ipc call ui launcher|clipboard|emoji|windows|power|lock`
+- **Installer:** `./install.sh` (in-place if repo is `~/.config/quickshell`; otherwise copies with backup) or `./install.sh --install-deps` for required Arch packages; `bash -n install.sh scripts/*.sh` for syntax check.
 - **Static check:** `/usr/lib/qt6/bin/qmllint shell.qml services/*.qml components/*.qml bar/*.qml panels/*.qml windows/*.qml greeter/*.qml` — always the absolute Qt6 path. Bare `qmllint` resolves to Qt5 `qmllint 1.0` and fails on modern syntax such as `?.`.
 - **Syntax/parse check for specific files:** `/usr/lib/qt6/bin/qmllint File.qml 2>&1 | grep -iE '^Error|syntax|missing-property'`; warnings about `Theme`/`PanelWindow` members are expected.
 - **Compatibility log:** `cat ~/.local/state/quickshell/qs-compat-check.log`; `cat ~/.local/state/quickshell/last-qt-version`.
@@ -180,6 +184,8 @@ Paths follow the directory groups above: `services/` (singletons + `ScreenPalett
 |`quickshell-shot/shell.qml`, `quickshell-shot/shot/*`|Standalone QuickShell-Shot studio (region/window/screen/picker/QR, annotations, pins, toast); own service via `qs -p .../quickshell-shot/shell.qml`; `ShotOverlay` maps `Ctrl+C`/`Enter` copy to `copy_temp` + `ShotBackend.copyImage` (`wl-copy`) to avoid qsua-shot clipboard truncation|
 |`quickshell-shot/bin/qsua-shot`|Patched QuickShell-Shot v1.0.0 Rust backend (`copy_temp` action writes temp PNG without internal clipboard; clipboard senders joined before owner exit)|
 |`quickshell-shot/quickshell-shot-open.sh`|Self-locating launcher for `shot open <mode>`; starts standalone service with `-n -d -p .../shell.qml` when IPC is unavailable|
+|`install.sh`|Installer (`--install-deps` optional): config copy/backup/preserve settings, helper install, QuickShell-Shot symlinks, dependency check; prints Hyprland autostart/IPC/greeter next steps|
+|`scripts/kaleido-qs-compat.sh`, `scripts/kaleido-quickshell.sh`, `scripts/setup-kaleido-greetd.sh`|Helper sources copied to `~/.local/bin`: Qt-version compat checker, self-locating Quickshell wrapper, optional greetd+greeter wizard|
 |`Workspaces.qml`, `ClockPill.qml`, `Pill.qml`, `BarIcon.qml`, `BarLabel.qml`|Workspace pills and small bar building blocks|
 |`DesktopClock.qml`|Bottom-layer `HH\nmm` + date clock|
 
@@ -197,7 +203,7 @@ Paths follow the directory groups above: `services/` (singletons + `ScreenPalett
 - **Lock screen:** `SUPER+L` → `screen-lock.sh` → `qs ipc call ui lock`; PAM service `login`; no hyprlock. Never edit QML/kill `qs` while locked.
 - **Screenshots (QuickShell-Shot):** repo `quickshell-shot/` is the canonical source; Hyprland `~/.config/hypr/default/keybindings.lua` binds `SUPER+S` → `~/.config/quickshell/quickshell-shot/quickshell-shot-open.sh region` and `SUPER+Print` → `... screen`; autostart starts `/usr/sbin/qs -n -p ~/.config/quickshell/quickshell-shot/shell.qml`; layer rules in `windowrules.lua` disable animations/blur for `qsua-shot*`; ControlCenter tile `shot` probes repo `shell.qml` + launcher + `bin/qsua-shot` and runs the repo launcher. `quickshell-shot-open.sh` self-locates its own directory (`BASH_SOURCE`/`readlink -f`). Standalone QuickShell-Shot uses its own service and `//@ pragma UseQApplication`; never load its `shell.qml` into the default config. Copy must use `wl-copy` (`ShotBackend.copyImage`; export action `copy_temp` -> temp PNG -> `wl-copy`), never `qsua-shot`'s internal data-control clipboard owner, which truncates at 64 KiB under `wl-clip-persist`/`cliphist`; `Ctrl+C` in overlay copies, plain `C`/`4` selects color picker.
 - **Boot greeter (optional):** `greeter/Greeter.qml` copied by wizard to `/usr/local/share/kaleido-greeter/shell.qml`; `/etc/greetd/config.toml` runs `/usr/bin/cage -s -- /usr/local/bin/kaleido-greeter` as user `greeter`; display-manager swapped from SDDM to greetd by wizard. Do not run it as part of default shell; do not switch `FloatingWindow` to layer-shell (cage supports only xdg-shell).
-- **State files:** `~/.config/quickshell/settings.json` (UI settings); `~/.local/state/quickshell/{notifier-state.json,wallpaper-favorites.json,last-qt-version,qs-compat-check.log}`; written via `sh -c` `printf` in `Process` (Quickshell `FileView` is read-only; state loading uses `Process` `cat` to avoid missing-file warnings). Helper scripts `/home/teguh/.local/bin/{kaleido-qs-compat.sh,kaleido-quickshell.sh,setup-kaleido-greetd.sh}` live outside the repo; `quickshell-shot/quickshell-shot-open.sh` lives in the repo.
+- **State files:** `~/.config/quickshell/settings.json` (UI settings); `~/.local/state/quickshell/{notifier-state.json,wallpaper-favorites.json,last-qt-version,qs-compat-check.log}`; written via `sh -c` `printf` in `Process` (Quickshell `FileView` is read-only; state loading uses `Process` `cat` to avoid missing-file warnings). Helper sources live in repo `scripts/` and are installed by `install.sh` to `~/.local/bin/{kaleido-qs-compat.sh,kaleido-quickshell.sh,setup-kaleido-greetd.sh}`; `quickshell-shot/quickshell-shot-open.sh` lives in the repo.
 - **Platform assumption:** Linux/Wayland only — `/proc`, systemd, Hyprland IPC, layer-shell, `/tmp` scratch files.
 
 ## Testing & QA
