@@ -27,6 +27,11 @@ Rectangle {
   property string sort: Settings.wallpaperSort
   property string monitor: Settings.wallpaperMonitor
   property string orientation: Settings.wallpaperOrientation
+  property bool showAppearancePanel: false
+  property bool showMoreMenu: false
+  readonly property string orientationLabel: hub.orientation === "all" ? "Semua" : (hub.orientation === "landscape" ? "Lanskap" : "Portrait")
+  readonly property string slideshowLabel: !LocalWallpapers.slideshowEnabled ? "Mati" : (LocalWallpapers.slideshowMinutes + " menit")
+  readonly property string appearanceLabel: hub.schemeLabel(pal.matugenType) + " • " + (pal.matugenMode === "dark" ? "Gelap" : "Terang")
   property bool colorPickerAvailable: false
   property bool shotAvailable: false
   property var powerProfiles: []
@@ -146,7 +151,7 @@ Rectangle {
   }
   readonly property string statusText: hub.loading
     ? "Memuat wallpaper..."
-    : (hub.notice !== "" ? hub.notice : (hub.results.length > 0 ? hub.results.length + " hasil" : ""))
+    : (hub.notice !== "" ? hub.notice : (hub.results.length > 0 ? hub.results.length + " hasil • klik gambar untuk memasang" : ""))
 
   SystemClock { id: ccClock; precision: SystemClock.Minutes }
 
@@ -185,6 +190,48 @@ Rectangle {
     hub.search(queryInput.text)
   }
 
+  function schemeLabel(value) {
+    const map = {
+      "tonal-spot": "Tonal Spot",
+      "content": "Content",
+      "expressive": "Expressive",
+      "fidelity": "Fidelity",
+      "fruit-salad": "Fruit Salad",
+      "monochrome": "Monochrome",
+      "neutral": "Neutral",
+      "rainbow": "Rainbow"
+    }
+    const key = String(value ?? "").replace("scheme-", "")
+    return map[key] ?? (key !== "" ? key : "-")
+  }
+
+  function monitorIcon(name) {
+    if (name === "all") return ""
+    const s = (Quickshell.screens ?? []).find(x => x.name === name)
+    if (!s) return "desktop_windows"
+    return s.height > s.width ? "smartphone" : "desktop_windows"
+  }
+
+  function cycleOrientation() {
+    const next = hub.orientation === "all" ? "landscape" : (hub.orientation === "landscape" ? "portrait" : "all")
+    hub.setOrientation(next)
+  }
+
+  function cycleSlideshow() {
+    if (!LocalWallpapers.slideshowEnabled) Settings.setSlideshow(true, 5)
+    else if (LocalWallpapers.slideshowMinutes === 5) Settings.setSlideshow(true, 15)
+    else if (LocalWallpapers.slideshowMinutes === 15) Settings.setSlideshow(true, 60)
+    else Settings.setSlideshow(false, LocalWallpapers.slideshowMinutes)
+  }
+
+  function isAppliedItem(item) {
+    if (!item) return false
+    if (hub.appliedId === item.id) return true
+    const walls = Settings.monitorWallpapers ?? {}
+    const vals = hub.monitor === "all" ? Object.values(walls) : [walls[hub.monitor]]
+    return vals.some(v => v && (v === item.path || String(v).indexOf(String(item.id)) !== -1))
+  }
+
   function orientationMatches(item) {
     if (hub.orientation === "all") return true
     let w = Number(item?.width ?? 0)
@@ -198,6 +245,8 @@ Rectangle {
   }
 
   function selectTab(value) {
+    hub.showAppearancePanel = false
+    hub.showMoreMenu = false
     if (value === "wallpaper") hub.openWallpaperTab()
     else {
       hub.notice = ""
@@ -223,11 +272,15 @@ Rectangle {
     hub.open = true
     hub.tab = "utama"
     hub.notice = ""
+    hub.showAppearancePanel = false
+    hub.showMoreMenu = false
   }
 
   function openWallpaperTab() {
     hub.tab = "wallpaper"
     hub.notice = ""
+    hub.showAppearancePanel = false
+    hub.showMoreMenu = false
     if (hub.source !== "local" && hub.apiKey === "") apiKeyFile.reload()
     if (hub.source === "local") {
       if ((LocalWallpapers.items ?? []).length === 0) LocalWallpapers.scan()
@@ -1354,88 +1407,152 @@ Rectangle {
               anchors { top: parent.top; left: parent.left; right: parent.right }
               spacing: 10
 
-              CompactSection {
-                title: "Sumber"
+              Rectangle {
+                width: parent.width
+                height: 40
+                radius: 20
+                color: pal.card
+                border.width: 1
+                border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
-                Flow {
-                  width: parent.width
-                  spacing: 6
+                Row {
+                  anchors.fill: parent
 
                   Repeater {
                     model: hub.sources
-                    PanelChip {
+
+                    Rectangle {
                       required property var modelData
-                      text: modelData.label
-                      active: hub.source === modelData.value
-                      onClicked: hub.setSource(modelData.value)
+                      width: parent.width / hub.sources.length
+                      height: parent.height
+                      radius: 20
+                      color: hub.source === modelData.value ? pal.accent : "transparent"
+
+                      Text {
+                        anchors.centerIn: parent
+                        text: modelData.label
+                        color: hub.source === modelData.value ? pal.bg : pal.fg
+                        font.pixelSize: 12
+                        font.weight: Font.Medium
+                      }
+
+                      MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: hub.setSource(modelData.value)
+                      }
                     }
-                  }
-                }
-
-                Text { text: "Monitor"; color: pal.dim; font.pixelSize: 10 }
-
-                Flow {
-                  width: parent.width
-                  spacing: 6
-
-                  Repeater {
-                    model: hub.monitorChoices
-                    PanelChip {
-                      required property string modelData
-                      text: modelData === "all" ? "Semua" : modelData
-                      active: hub.monitor === modelData
-                      onClicked: hub.setMonitor(modelData)
-                    }
-                  }
-                }
-
-                Rectangle {
-                  width: parent.width
-                  height: 34
-                  radius: 10
-                  color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
-                  border.width: 1
-                  border.color: queryInput.activeFocus ? pal.accent : Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
-
-                  TextInput {
-                    id: queryInput
-                    anchors { left: parent.left; leftMargin: 12; right: parent.right; rightMargin: 42; verticalCenter: parent.verticalCenter }
-                    color: pal.fg
-                    font.pixelSize: 12
-                    selectionColor: pal.accent
-                    selectedTextColor: pal.bg
-                    clip: true
-                    onAccepted: hub.search(queryInput.text)
-                    Keys.onEscapePressed: hub.closeModal()
-                  }
-
-                  Text {
-                    anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
-                    visible: queryInput.text.length === 0
-                    text: "Cari wallpaper..."
-                    color: pal.dim
-                    font.pixelSize: 12
-                  }
-
-                  IconChip {
-                    anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
-                    icon: "search"
-                    buttonSize: 26
-                    tooltip: "Cari wallpaper"
-                    onClicked: hub.search(queryInput.text)
                   }
                 }
               }
 
-              CompactSection {
-                title: "Urutan"
+              Rectangle {
+                width: parent.width
+                height: 40
+                radius: 20
+                color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.45)
+                border.width: 1
+                border.color: queryInput.activeFocus ? pal.accent : Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
-                Flow {
-                  width: parent.width
+                TextInput {
+                  id: queryInput
+                  anchors { left: parent.left; leftMargin: 16; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                  color: pal.fg
+                  font.pixelSize: 12
+                  selectionColor: pal.accent
+                  selectedTextColor: pal.bg
+                  clip: true
+                  onAccepted: hub.search(queryInput.text)
+                  Keys.onEscapePressed: hub.closeModal()
+                }
+
+                Text {
+                  anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
+                  visible: queryInput.text.length === 0
+                  text: "Cari wallpaper..."
+                  color: pal.dim
+                  font.pixelSize: 12
+                }
+              }
+
+              Row {
+                width: parent.width
+                height: 40
+                spacing: 8
+
+                Text {
+                  id: pasangLabel
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: "Pasang di"
+                  color: pal.fg
+                  font.pixelSize: 11
+                }
+
+                Rectangle {
+                  id: monitorSeg
+                  width: parent.width - pasangLabel.width - 8
+                  height: 40
+                  radius: 20
+                  color: pal.card
+                  border.width: 1
+                  border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+                  Row {
+                    anchors.fill: parent
+
+                    Repeater {
+                      model: hub.monitorChoices
+
+                      Rectangle {
+                        required property string modelData
+                        width: parent.width / hub.monitorChoices.length
+                        height: parent.height
+                        radius: 20
+                        color: hub.monitor === modelData ? pal.accent : "transparent"
+
+                        Row {
+                          anchors.centerIn: parent
+                          spacing: 4
+
+                          Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData === "all" ? "Semua" : modelData
+                            color: hub.monitor === modelData ? pal.bg : pal.fg
+                            font.pixelSize: 11
+                          }
+
+                          Text {
+                            visible: modelData !== "all"
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: hub.monitorIcon(modelData)
+                            font.family: "Material Symbols Rounded"
+                            font.pixelSize: 14
+                            color: hub.monitor === modelData ? pal.bg : pal.fg
+                          }
+                        }
+
+                        MouseArea {
+                          anchors.fill: parent
+                          cursorShape: Qt.PointingHandCursor
+                          onClicked: hub.setMonitor(modelData)
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+
+              Item {
+                width: parent.width
+                height: 32
+
+                Row {
+                  anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                   spacing: 6
 
                   Repeater {
                     model: hub.sorts
+
                     PanelChip {
                       required property var modelData
                       text: modelData.label
@@ -1448,155 +1565,51 @@ Rectangle {
                   }
                 }
 
-                Text { text: "Orientasi"; color: pal.dim; font.pixelSize: 10 }
-
-                Flow {
-                  width: parent.width
-                  spacing: 6
-
-                  Repeater {
-                    model: [{ label: "Semua", value: "all" }, { label: "Lanskap", value: "landscape" }, { label: "Portrait", value: "portrait" }]
-                    PanelChip {
-                      required property var modelData
-                      text: modelData.label
-                      active: hub.orientation === modelData.value
-                      onClicked: hub.setOrientation(modelData.value)
-                    }
-                  }
-                }
-              }
-
-              CompactSection {
-                title: "Tampilan"
-
-                Flow {
-                  width: parent.width
-                  spacing: 6
-
-                  Repeater {
-                    model: hub.modes
-                    IconChip {
-                      required property var modelData
-                      icon: modelData.icon
-                      active: pal.matugenMode === modelData.value
-                      tooltip: "Mode palette: " + modelData.label
-                      onClicked: hub.setMode(modelData.value)
-                    }
-                  }
-
-                  PanelChip {
-                    text: "Jadwal 06:00–18:00"
-                    active: pal.autoThemeSchedule
-                    tooltip: "Jadwal tema otomatis: " + (pal.autoThemeSchedule ? "Ya" : "Tidak")
-                    onClicked: hub.toggleThemeSchedule()
-                  }
-                }
-
-                Flow {
-                  width: parent.width
-                  spacing: 6
-
-                  Repeater {
-                    model: hub.schemes
-                    PanelChip {
-                      required property var modelData
-                      text: modelData.label
-                      active: pal.matugenType === modelData.value
-                      onClicked: hub.setScheme(modelData.value)
-                    }
-                  }
-                }
-
                 Rectangle {
-                  id: autoWallButton
-                  width: parent.width
-                  height: 36
-                  radius: 18
-                  color: pal.autoWallpaperPalette
-                    ? pal.accent
-                    : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
-                  border.width: pal.autoWallpaperPalette ? 0 : 1
-                  border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
+                  anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                  width: orientationRow.implicitWidth + 26
+                  height: 32
+                  radius: 16
+                  color: pal.card
+                  border.width: 1
+                  border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
-                  Text {
+                  Row {
+                    id: orientationRow
                     anchors.centerIn: parent
-                    text: "Ikuti wallpaper"
-                    color: pal.autoWallpaperPalette ? pal.bg : pal.fg
-                    font.pixelSize: 12
-                    font.weight: Font.DemiBold
+                    spacing: 4
+
+                    Text {
+                      anchors.verticalCenter: parent.verticalCenter
+                      text: "Orientasi: " + hub.orientationLabel
+                      color: pal.fg
+                      font.pixelSize: 11
+                    }
+                    Text {
+                      anchors.verticalCenter: parent.verticalCenter
+                      text: "expand_more"
+                      font.family: "Material Symbols Rounded"
+                      font.pixelSize: 16
+                      color: pal.dim
+                    }
                   }
 
                   MouseArea {
+                    id: orientMouse
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: hub.toggleAuto()
+                    onClicked: hub.cycleOrientation()
                   }
-                }
 
-                Text {
-                  visible: (Settings.colorHistory ?? []).length > 0
-                  text: "Warna terakhir"
-                  color: pal.dim
-                  font.pixelSize: 10
-                }
-
-                Flow {
-                  visible: (Settings.colorHistory ?? []).length > 0
-                  width: parent.width
-                  spacing: 6
-
-                  Repeater {
-                    model: Settings.colorHistory ?? []
-
-                    Rectangle {
-                      id: colorSwatch
-                      required property string modelData
-                      width: swatchRow.implicitWidth + 18
-                      height: 26
-                      radius: 13
-                      color: swatchMouse.containsMouse
-                        ? Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
-                        : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
-                      border.width: 1
-                      border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
-
-                      Row {
-                        id: swatchRow
-                        anchors.centerIn: parent
-                        spacing: 6
-
-                        Rectangle {
-                          width: 14; height: 14; radius: 7
-                          color: colorSwatch.modelData
-                          border.width: 1
-                          border.color: Qt.rgba(1, 1, 1, 0.25)
-                        }
-
-                        Text {
-                          text: colorSwatch.modelData
-                          color: pal.fg
-                          font.pixelSize: 10
-                        }
-                      }
-
-                      MouseArea {
-                        id: swatchMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: hub.copyColor(colorSwatch.modelData)
-                      }
-
-                      HoverTip {
-                        anchorItem: colorSwatch
-                        text: "Salin " + colorSwatch.modelData
-                        visible: swatchMouse.containsMouse
-                      }
-                    }
+                  HoverTip {
+                    anchorItem: parent
+                    text: "Klik untuk ganti orientasi: Semua → Lanskap → Portrait"
+                    visible: orientMouse.containsMouse
                   }
                 }
               }
+
             }
 
             Text {
@@ -1609,48 +1622,322 @@ Rectangle {
               elide: Text.ElideRight
             }
 
-            SectionCard {
-              id: slideshowSection
-              anchors { bottom: wpHint.top; bottomMargin: 8 }
-              title: "Slideshow lokal"
+            Rectangle {
+              id: wpFooter
+              anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+              height: 38
+              color: "transparent"
 
-              Flow {
-                width: parent.width
-                spacing: 6
+              Rectangle {
+                id: slideshowBtn
+                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                height: 36
+                radius: 18
+                width: slideshowRow.implicitWidth + 26
+                color: pal.card
+                border.width: 1
+                border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
-                PanelChip {
-                  text: "Mati"
-                  active: !LocalWallpapers.slideshowEnabled
-                  onClicked: Settings.setSlideshow(false, LocalWallpapers.slideshowMinutes)
+                Row {
+                  id: slideshowRow
+                  anchors.centerIn: parent
+                  spacing: 6
+
+                  Text {
+                    text: "Slideshow: " + hub.slideshowLabel
+                    color: pal.fg
+                    font.pixelSize: 11
+                  }
+                  Text {
+                    text: "expand_more"
+                    font.family: "Material Symbols Rounded"
+                    font.pixelSize: 16
+                    color: pal.dim
+                  }
                 }
 
-                Repeater {
-                  model: [5, 15, 60]
-                  PanelChip {
-                    required property int modelData
-                    text: modelData + " menit"
-                    active: LocalWallpapers.slideshowEnabled && LocalWallpapers.slideshowMinutes === modelData
-                    onClicked: Settings.setSlideshow(true, modelData)
+                MouseArea {
+                  id: slideshowMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: hub.cycleSlideshow()
+                }
+
+                HoverTip {
+                  anchorItem: slideshowBtn
+                  text: "Klik untuk ganti interval slideshow"
+                  visible: slideshowMouse.containsMouse
+                }
+              }
+
+              Rectangle {
+                id: appearanceBtn
+                anchors { left: slideshowBtn.right; leftMargin: 8; verticalCenter: parent.verticalCenter }
+                height: 36
+                radius: 18
+                width: appearanceRow.implicitWidth + 26
+                color: pal.card
+                border.width: 1
+                border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+                Row {
+                  id: appearanceRow
+                  anchors.centerIn: parent
+                  spacing: 4
+
+                  Text {
+                    text: hub.appearanceLabel
+                    color: pal.fg
+                    font.pixelSize: 11
+                  }
+                  Text {
+                    text: "chevron_right"
+                    font.family: "Material Symbols Rounded"
+                    font.pixelSize: 16
+                    color: pal.dim
+                  }
+                }
+
+                MouseArea {
+                  id: appearanceMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: hub.showAppearancePanel = !hub.showAppearancePanel
+                }
+
+                HoverTip {
+                  anchorItem: appearanceBtn
+                  text: "Pengaturan tampilan"
+                  visible: appearanceMouse.containsMouse
+                }
+              }
+
+              Rectangle {
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                width: 36
+                height: 36
+                radius: 18
+                color: pal.card
+                border.width: 1
+                border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+                Text {
+                  anchors.centerIn: parent
+                  text: "more_horiz"
+                  font.family: "Material Symbols Rounded"
+                  font.pixelSize: 18
+                  color: pal.fg
+                }
+
+                MouseArea {
+                  id: moreMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: hub.showMoreMenu = !hub.showMoreMenu
+                }
+
+                HoverTip {
+                  anchorItem: parent
+                  text: "Opsi lain"
+                  visible: moreMouse.containsMouse
+                }
+              }
+            }
+
+            Rectangle {
+              id: appearancePanel
+              visible: hub.showAppearancePanel
+              anchors { left: parent.left; right: parent.right; bottom: wpFooter.top; bottomMargin: 8 }
+              height: Math.min(320, appearanceCol.implicitHeight + 24)
+              radius: 16
+              color: pal.bg
+              border.width: 1
+              border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.12)
+              z: 70
+
+              Flickable {
+                anchors.fill: parent
+                contentWidth: width
+                contentHeight: appearanceCol.implicitHeight + 24
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+
+                Column {
+                  id: appearanceCol
+                  x: 12
+                  y: 12
+                  width: appearancePanel.width - 24
+                  spacing: 8
+
+                  Flow {
+                    width: parent.width
+                    spacing: 6
+
+                    Repeater {
+                      model: hub.modes
+                      IconChip {
+                        required property var modelData
+                        icon: modelData.icon
+                        active: pal.matugenMode === modelData.value
+                        tooltip: "Mode palette: " + modelData.label
+                        onClicked: hub.setMode(modelData.value)
+                      }
+                    }
+
+                    PanelChip {
+                      text: "Jadwal 06:00–18:00"
+                      active: pal.autoThemeSchedule
+                      tooltip: "Jadwal tema otomatis: " + (pal.autoThemeSchedule ? "Ya" : "Tidak")
+                      onClicked: hub.toggleThemeSchedule()
+                    }
+                  }
+
+                  Flow {
+                    width: parent.width
+                    spacing: 6
+
+                    Repeater {
+                      model: hub.schemes
+                      PanelChip {
+                        required property var modelData
+                        text: modelData.label
+                        active: pal.matugenType === modelData.value
+                        onClicked: hub.setScheme(modelData.value)
+                      }
+                    }
+                  }
+
+                  Rectangle {
+                    id: autoWallButton
+                    width: parent.width
+                    height: 36
+                    radius: 18
+                    color: pal.autoWallpaperPalette
+                      ? pal.accent
+                      : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
+                    border.width: pal.autoWallpaperPalette ? 0 : 1
+                    border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
+
+                    Text {
+                      anchors.centerIn: parent
+                      text: "Ikuti wallpaper"
+                      color: pal.autoWallpaperPalette ? pal.bg : pal.fg
+                      font.pixelSize: 12
+                      font.weight: Font.DemiBold
+                    }
+
+                    MouseArea {
+                      anchors.fill: parent
+                      hoverEnabled: true
+                      cursorShape: Qt.PointingHandCursor
+                      onClicked: hub.toggleAuto()
+                    }
+                  }
+
+                  Text {
+                    visible: (Settings.colorHistory ?? []).length > 0
+                    text: "Warna terakhir"
+                    color: pal.dim
+                    font.pixelSize: 10
+                  }
+
+                  Flow {
+                    visible: (Settings.colorHistory ?? []).length > 0
+                    width: parent.width
+                    spacing: 6
+
+                    Repeater {
+                      model: Settings.colorHistory ?? []
+
+                      Rectangle {
+                        id: colorSwatch
+                        required property string modelData
+                        width: swatchRow.implicitWidth + 18
+                        height: 26
+                        radius: 13
+                        color: swatchMouse.containsMouse
+                          ? Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
+                          : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
+                        border.width: 1
+                        border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+                        Row {
+                          id: swatchRow
+                          anchors.centerIn: parent
+                          spacing: 6
+
+                          Rectangle {
+                            width: 14; height: 14; radius: 7
+                            color: colorSwatch.modelData
+                            border.width: 1
+                            border.color: Qt.rgba(1, 1, 1, 0.25)
+                          }
+
+                          Text {
+                            text: colorSwatch.modelData
+                            color: pal.fg
+                            font.pixelSize: 10
+                          }
+                        }
+
+                        MouseArea {
+                          id: swatchMouse
+                          anchors.fill: parent
+                          hoverEnabled: true
+                          cursorShape: Qt.PointingHandCursor
+                          onClicked: hub.copyColor(colorSwatch.modelData)
+                        }
+
+                        HoverTip {
+                          anchorItem: colorSwatch
+                          text: "Salin " + colorSwatch.modelData
+                          visible: swatchMouse.containsMouse
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+
+            Rectangle {
+              visible: hub.showMoreMenu
+              anchors { right: parent.right; bottom: wpFooter.top; bottomMargin: 8 }
+              width: 190
+              height: 92
+              radius: 14
+              color: pal.bg
+              border.width: 1
+              border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.12)
+              z: 80
+
+              Column {
+                x: 8
+                y: 8
+                width: parent.width - 16
+                spacing: 4
+
+                PanelChip {
+                  text: "Muat ulang"
+                  icon: "refresh"
+                  onClicked: {
+                    hub.showMoreMenu = false
+                    hub.search(queryInput.text, true)
                   }
                 }
 
                 PanelChip {
                   text: "Bersihkan cache"
                   icon: "delete_sweep"
-                  tooltip: "Hapus cache pencarian & file wallpaper online"
-                  onClicked: hub.clearCache()
+                  onClicked: {
+                    hub.showMoreMenu = false
+                    hub.clearCache()
+                  }
                 }
               }
-            }
-
-            Text {
-              id: wpHint
-              anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-              height: 16
-              text: "Cache online 10 menit • Alpha Coders memerlukan API key"
-              color: pal.dim
-              font.pixelSize: 10
-              elide: Text.ElideRight
             }
 
             Flickable {
@@ -1659,7 +1946,7 @@ Rectangle {
               readonly property real colWidth: Math.max(80, (width - gap) / 2)
               readonly property var masonry: buildMasonry()
 
-              anchors { top: statusText.bottom; left: parent.left; right: parent.right; bottom: slideshowSection.top; topMargin: 4; bottomMargin: 8 }
+              anchors { top: statusText.bottom; left: parent.left; right: parent.right; bottom: wpFooter.top; topMargin: 4; bottomMargin: 8 }
               clip: true
               boundsBehavior: Flickable.StopAtBounds
               contentWidth: width
@@ -1715,10 +2002,11 @@ Rectangle {
                   id: tile
                   required property var modelData
                   readonly property var item: modelData.item
+                  readonly property bool activeTile: hub.isAppliedItem(tile.item)
 
                   width: wallpaperGrid.colWidth
                   height: modelData.height ?? 160
-                  radius: 12
+                  radius: 16
                   color: pal.card
                   clip: true
 
@@ -1733,17 +2021,46 @@ Rectangle {
 
                   Rectangle {
                     anchors.fill: parent
-                    radius: 12
+                    radius: 16
                     color: "transparent"
-                    border.width: hub.appliedId === tile.item.id ? 2 : 1
-                    border.color: hub.appliedId === tile.item.id
+                    border.width: tile.activeTile ? 2 : 1
+                    border.color: tile.activeTile
                       ? pal.accent
                       : Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
                   }
 
                   Rectangle {
+                    visible: tile.activeTile
+                    anchors { top: parent.top; left: parent.left; topMargin: 8; leftMargin: 8 }
+                    height: 28
+                    width: activeRow.implicitWidth + 18
+                    radius: 14
+                    color: pal.accent
+
+                    Row {
+                      id: activeRow
+                      anchors.centerIn: parent
+                      spacing: 4
+
+                      Text {
+                        text: "check"
+                        font.family: "Material Symbols Rounded"
+                        font.pixelSize: 14
+                        color: pal.bg
+                      }
+                      Text {
+                        text: "Aktif"
+                        color: pal.bg
+                        font.pixelSize: 11
+                        font.weight: Font.DemiBold
+                      }
+                    }
+                  }
+
+                  Rectangle {
                     visible: hub.applyingId === tile.item.id
                     anchors.fill: parent
+                    radius: 16
                     color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.7)
 
                     Row {
@@ -1770,14 +2087,39 @@ Rectangle {
                     onClicked: hub.applyWallpaper(tile.item)
                   }
 
-                  IconChip {
+                  Rectangle {
+                    id: favBtn
                     anchors { top: parent.top; right: parent.right; topMargin: 8; rightMargin: 8 }
+                    width: 32
+                    height: 32
+                    radius: 16
+                    color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.72)
+                    border.width: 1
+                    border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
+
                     readonly property bool fav: (LocalWallpapers.favorites ?? []).indexOf(tile.item.path) !== -1
-                    icon: fav ? "star" : "star_border"
-                    tooltip: fav ? "Hapus dari favorit" : "Tambah ke favorit"
-                    active: fav
-                    buttonSize: 26
-                    onClicked: LocalWallpapers.toggleFavorite(tile.item.path)
+
+                    Text {
+                      anchors.centerIn: parent
+                      text: favBtn.fav ? "star" : "star_border"
+                      font.family: "Material Symbols Rounded"
+                      font.pixelSize: 18
+                      color: favBtn.fav ? pal.accent : pal.fg
+                    }
+
+                    MouseArea {
+                      id: favMouse
+                      anchors.fill: parent
+                      hoverEnabled: true
+                      cursorShape: Qt.PointingHandCursor
+                      onClicked: LocalWallpapers.toggleFavorite(tile.item.path)
+                    }
+
+                    HoverTip {
+                      anchorItem: favBtn
+                      text: favBtn.fav ? "Hapus dari favorit" : "Tambah ke favorit"
+                      visible: favMouse.containsMouse
+                    }
                   }
                 }
               }
