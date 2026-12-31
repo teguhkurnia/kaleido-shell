@@ -1,0 +1,8 @@
+ShotStudio 1.0 ShotStudio.qml
+ShotOverlay 1.0 ShotOverlay.qml
+ShotPinOverlay 1.0 ShotPinOverlay.qml
+ShotPinLayerHost 1.0 ShotPinLayerHost.qml
+ShotToast 1.0 ShotToast.qml
+ShotTheme 1.0 ShotTheme.qml
+ShotBackend 1.0 ShotBackend.qml
+ShotI18n 1.0 ShotI18n.qml

@@ -1,6 +1,8 @@
 import Quickshell
+import Quickshell.Bluetooth
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Networking
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import Quickshell.Wayland
@@ -27,12 +29,52 @@ Rectangle {
   property string orientation: Settings.wallpaperOrientation
   property bool colorPickerAvailable: false
   property bool shotAvailable: false
+  property var powerProfiles: []
+  property string powerProfile: ""
+  property int brightnessPercent: 0
+  property bool brightnessAvailable: false
+  readonly property bool micMuted: !!(Pipewire.defaultAudioSource?.audio?.muted)
+  readonly property var wifiDevice: (Networking.devices.values ?? []).find(d => d?.type === DeviceType.Wifi) ?? null
+  readonly property bool hasWifi: hub.wifiDevice !== null
+  readonly property var wifiCurrent: (hub.wifiDevice?.networks?.values ?? []).find(n => n?.connected) ?? null
+  readonly property string wifiSubtitle: !hub.hasWifi
+    ? "Tidak tersedia"
+    : (!Networking.wifiEnabled ? "Off" : String(hub.wifiCurrent?.name ?? "Tidak tersambung"))
+  readonly property var btAdapter: Bluetooth.defaultAdapter ?? null
+  readonly property bool hasBluetooth: hub.btAdapter !== null
+  readonly property string btSubtitle: !hub.hasBluetooth
+    ? "Tidak tersedia"
+    : (hub.btAdapter.enabled ? "On" : "Off")
+  readonly property var quickTiles: [
+    { id: "silent", label: "silent", icon: "notifications" },
+    { id: "muted", label: "muted", icon: "mic" },
+    { id: "night", label: "night", icon: "dark_mode" },
+    { id: "awake", label: "awake", icon: "coffee" },
+    { id: "power", label: "power", icon: "balance" },
+    { id: "shot", label: "shot", icon: "photo_camera" },
+    { id: "stop", label: "stop", icon: "stop_circle" },
+    { id: "color", label: "color", icon: "colorize" },
+    { id: "clips", label: "clips", icon: "content_paste" },
+    { id: "shuffle", label: "shuffle", icon: "shuffle" },
+    { id: "lock", label: "lock", icon: "lock" },
+    { id: "sleep", label: "sleep", icon: "bedtime" },
+    { id: "logout", label: "log out", icon: "logout" },
+    { id: "restart", label: "restart", icon: "restart_alt" },
+    { id: "off", label: "off", icon: "power_settings_new" }
+  ]
   readonly property var monitorChoices: ["all"].concat((Quickshell.screens ?? []).map(s => s.name))
   property string apiKey: ""
   property bool loading: false
   property string notice: ""
   property string applyingId: ""
   property string appliedId: ""
+
+  onOpenChanged: {
+    if (!open) return
+    if (!brightnessReadProc.running) brightnessReadProc.running = true
+    if (!powerGetProc.running) powerGetProc.running = true
+    if (!powerListProc.running) powerListProc.running = true
+  }
 
   // API key Alpha Coders dibaca dari file di luar repo (mode 600)
   FileView {
@@ -71,11 +113,12 @@ Rectangle {
     { label: "Alpha Coders", value: "alphacoders" }
   ]
   readonly property var tabs: [
-    { label: "Utama", value: "utama", icon: "home", tip: "Utama — cepat, notifikasi & tampilan" },
+    { label: "Utama", value: "utama", icon: "home", tip: "Utama — kontrol cepat" },
     { label: "Wallpaper", value: "wallpaper", icon: "image", tip: "Wallpaper — sumber, urutan & slideshow" },
-    { label: "Sistem", value: "sistem", icon: "tune", tip: "Sistem — audio, profil daya & ringkasan" }
+    { label: "Sistem", value: "sistem", icon: "tune", tip: "Sistem — audio, profil daya & ringkasan" },
+    { label: "Info", value: "info", icon: "notifications", tip: "Info — notifikasi & tampilan" }
   ]
-  readonly property string tabTitle: hub.tab === "wallpaper" ? "Wallpaper" : (hub.tab === "sistem" ? "Sistem" : "Utama")
+  readonly property string tabTitle: hub.tab === "wallpaper" ? "Wallpaper" : (hub.tab === "sistem" ? "Sistem" : (hub.tab === "info" ? "Info" : "Utama"))
   readonly property var sinkAudio: Pipewire.defaultAudioSink?.audio ?? null
   readonly property int volumePercent: Math.round((hub.sinkAudio?.volume ?? 0) * 100)
   readonly property bool hasBattery: UPower.displayDevice.isLaptopBattery
@@ -89,12 +132,15 @@ Rectangle {
     ? "Memuat wallpaper..."
     : (hub.notice !== "" ? hub.notice : (hub.results.length > 0 ? hub.results.length + " hasil" : ""))
 
-  PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
+  PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
 
   Component.onCompleted: {
     Settings.ensureMonitors((Quickshell.screens ?? []).map(s => s.name))
     colorProbeProc.running = true
     shotProbeProc.running = true
+    powerGetProc.running = true
+    powerListProc.running = true
+    brightnessReadProc.running = true
   }
 
   function pickColor() {
@@ -407,11 +453,127 @@ Rectangle {
 
   function openShot(mode) {
     hub.closeModal()
+    const configHome = Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") ?? "") + "/.config")
     Quickshell.execDetached([
       "sh",
-      (Quickshell.env("HOME") ?? "") + "/.local/bin/quickshell-shot-open.sh",
+      configHome + "/quickshell/quickshell-shot/quickshell-shot-open.sh",
       String(mode ?? "region")
     ])
+  }
+
+  function tileLabel(tile) {
+    if (!tile) return ""
+    if (tile.id === "power")
+      return hub.powerProfile === "performance" ? "performance"
+        : (hub.powerProfile === "power-saver" ? "save" : "balanced")
+    return tile.label
+  }
+
+  function tileIcon(tile) {
+    if (!tile) return "circle"
+    switch (tile.id) {
+    case "silent": return Notifier.dnd ? "notifications_off" : "notifications"
+    case "muted": return hub.micMuted ? "mic_off" : "mic"
+    case "night": return "dark_mode"
+    case "power": return hub.powerProfile === "performance" ? "speed"
+      : (hub.powerProfile === "power-saver" ? "eco" : "balance")
+    default: return tile.icon
+    }
+  }
+
+  function tileActive(tile) {
+    if (!tile) return false
+    switch (tile.id) {
+    case "silent": return Notifier.dnd
+    case "muted": return hub.micMuted
+    case "night": return NightLight.active
+    case "awake": return IdleManager.inhibited
+    case "stop": return Recorder.recording
+    case "color": return colorProc.running
+    default: return false
+    }
+  }
+
+  function tileEnabled(tile) {
+    if (!tile) return false
+    switch (tile.id) {
+    case "night": return NightLight.available
+    case "shot": return hub.shotAvailable
+    case "stop": return Recorder.available
+    case "color": return hub.colorPickerAvailable
+    case "power": return hub.powerProfiles.length > 1
+    default: return true
+    }
+  }
+
+  function tileTip(tile) {
+    if (!tile) return ""
+    const tips = {
+      silent: "Do Not Disturb",
+      muted: "Bisukan mikrofon",
+      night: "Night light",
+      awake: "Tetap Terjaga",
+      power: "Profil daya: " + (hub.powerProfile || "-"),
+      shot: "Screenshot (QuickShell-Shot)",
+      stop: "Hentikan rekaman layar",
+      color: "Ambil warna dari layar",
+      clips: "Clipboard picker",
+      shuffle: "Ganti wallpaper acak",
+      lock: "Kunci layar",
+      sleep: "Tidur",
+      logout: "Log out",
+      restart: "Restart",
+      off: "Matikan"
+    }
+    return tips[tile.id] ?? tile.label
+  }
+
+  function handleTile(tile) {
+    if (!tile) return
+    switch (tile.id) {
+    case "silent": Notifier.toggleDnd(); break
+    case "muted": {
+      const a = Pipewire.defaultAudioSource?.audio
+      if (a) a.muted = !a.muted
+      break
+    }
+    case "night":
+      if (NightLight.available) Settings.setNightLight(!Settings.nightLightEnabled, undefined, undefined)
+      break
+    case "awake": IdleManager.toggleInhibit(); break
+    case "power": hub.cyclePowerProfile(); break
+    case "shot": hub.openShot("region"); break
+    case "stop": if (Recorder.recording) Recorder.stop(); break
+    case "color": hub.pickColor(); break
+    case "clips": hub.runQuick(["qs", "ipc", "call", "ui", "clipboard"]); break
+    case "shuffle": hub.closeModal(); LocalWallpapers.nextSlide(); break
+    case "lock": hub.runQuick(["qs", "ipc", "call", "ui", "lock"]); break
+    case "sleep": hub.runQuick(["systemctl", "suspend"]); break
+    case "logout": hub.runQuick(["hyprctl", "dispatch", "exit"]); break
+    case "restart": hub.runQuick(["systemctl", "reboot"]); break
+    case "off": hub.runQuick(["systemctl", "poweroff"]); break
+    }
+  }
+
+  function cyclePowerProfile() {
+    if (hub.powerProfiles.length < 2 || powerSetProc.running) return
+    const i = hub.powerProfiles.indexOf(hub.powerProfile)
+    const next = hub.powerProfiles[(i + 1) % hub.powerProfiles.length]
+    powerSetProc.exec(["powerprofilesctl", "set", next])
+  }
+
+  function toggleWifi() {
+    if (hub.hasWifi) Networking.wifiEnabled = !Networking.wifiEnabled
+  }
+
+  function toggleBluetooth() {
+    if (hub.btAdapter) hub.btAdapter.enabled = !hub.btAdapter.enabled
+  }
+
+  function setBrightness(v) {
+    if (!hub.brightnessAvailable) return
+    hub.brightnessPercent = Math.round(Math.max(0, Math.min(1, v)) * 100)
+    brightnessTimer.restart()
   }
 
   Process {
@@ -457,9 +619,90 @@ Rectangle {
 
   Process {
     id: shotProbeProc
-    command: ["sh", "-c", "test -f \"$HOME/.config/quickshell-shot/shell.qml\" && test -f \"$HOME/.local/bin/quickshell-shot-open.sh\" && { test -x \"$HOME/.local/bin/qsua-shot\" || command -v qsua-shot >/dev/null 2>&1; }"]
+    command: ["sh", "-c", "ROOT=\"${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/quickshell-shot\"; test -f \"$ROOT/shell.qml\" && test -f \"$ROOT/quickshell-shot-open.sh\" && test -x \"$ROOT/bin/qsua-shot\""]
     onExited: (exitCode, exitStatus) => {
       hub.shotAvailable = exitCode === 0
+    }
+  }
+
+  Process {
+    id: powerListProc
+    command: ["powerprofilesctl", "list"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const out = []
+        let cur = ""
+        for (const raw of text.split("\n")) {
+          const m = raw.match(/^\s*(\*)?\s*(performance|balanced|power-saver):/)
+          if (!m) continue
+          if (out.indexOf(m[2]) === -1) out.push(m[2])
+          if (m[1]) cur = m[2]
+        }
+        hub.powerProfiles = out
+        if (cur !== "") hub.powerProfile = cur
+      }
+    }
+    onExited: (exitCode, exitStatus) => {
+      if (exitCode !== 0) {
+        hub.powerProfiles = []
+        hub.powerProfile = ""
+      }
+    }
+  }
+
+  Process {
+    id: powerGetProc
+    command: ["powerprofilesctl", "get"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const p = text.trim()
+        if (p !== "") hub.powerProfile = p
+      }
+    }
+  }
+
+  Process {
+    id: powerSetProc
+    onExited: (exitCode, exitStatus) => {
+      powerGetProc.running = true
+      powerListProc.running = true
+    }
+  }
+
+  Process {
+    id: brightnessReadProc
+    command: ["brightnessctl", "-c", "backlight", "-m"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const parts = text.trim().split(",")
+        if (parts.length >= 4 && parts[1] === "backlight") {
+          const pct = parseInt(parts[3], 10)
+          if (!isNaN(pct)) {
+            hub.brightnessAvailable = true
+            hub.brightnessPercent = Math.max(0, Math.min(100, pct))
+            return
+          }
+        }
+        hub.brightnessAvailable = false
+        hub.brightnessPercent = 0
+      }
+    }
+  }
+
+  Process {
+    id: brightnessSetProc
+    onExited: (exitCode, exitStatus) => {
+      brightnessReadProc.running = true
+    }
+  }
+
+  Timer {
+    id: brightnessTimer
+    interval: 70
+    repeat: false
+    onTriggered: {
+      if (hub.brightnessAvailable && !brightnessSetProc.running)
+        brightnessSetProc.exec(["brightnessctl", "-c", "backlight", "set", String(hub.brightnessPercent) + "%"])
     }
   }
 
@@ -527,7 +770,7 @@ Rectangle {
     color: "transparent"
 
     function hiddenX() {
-      return -(Math.max(0, hub.barWindow.width ?? 0) * 0.30 + 24)
+      return -(Math.max(400, Math.max(0, hub.barWindow.width ?? 0) * 0.30) + 24)
     }
 
     function showAnimated() {
@@ -651,7 +894,9 @@ Rectangle {
           topMargin: 10; bottomMargin: 12
         }
         x: 12
-        width: parent.width * 0.30
+        width: hub.tab === "utama" || hub.tab === "info"
+          ? Math.max(380, Math.min(500, parent.width * 0.30))
+          : parent.width * 0.30
         radius: 20
         color: pal.bg
         border.width: 1
@@ -740,7 +985,7 @@ Rectangle {
           // ================= TAB UTAMA =================
           Item {
             id: homeTab
-            visible: hub.tab === "utama"
+            visible: hub.tab === "utama" || hub.tab === "info"
             anchors.fill: parent
 
             Flickable {
@@ -756,145 +1001,88 @@ Rectangle {
                 width: homeFlick.width
                 spacing: 12
 
-                SectionCard {
-                  title: "Cepat"
+                Column {
+                  visible: hub.tab === "utama"
+                  width: parent.width
+                  spacing: 10
 
-                  Item {
+                  Grid {
+                    id: tileGrid
                     width: parent.width
-                    height: 30
+                    columns: 5
+                    spacing: 8
 
-                    Row {
-                      anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                      spacing: 6
+                    Repeater {
+                      model: hub.quickTiles
 
-                      IconChip {
-                        icon: Notifier.dnd ? "notifications_off" : "notifications_active"
-                        active: Notifier.dnd
-                        tooltip: "Do Not Disturb: " + (Notifier.dnd ? "Ya (klik untuk matikan)" : "Tidak (klik untuk aktifkan)")
-                        onClicked: Notifier.toggleDnd()
+                      ControlTile {
+                        required property var modelData
+                        width: (tileGrid.width - tileGrid.spacing * 4) / 5
+                        height: width + 10
+                        icon: hub.tileIcon(modelData)
+                        label: hub.tileLabel(modelData)
+                        active: hub.tileActive(modelData)
+                        enabled: hub.tileEnabled(modelData)
+                        tooltip: hub.tileTip(modelData)
+                        onClicked: hub.handleTile(modelData)
                       }
-
-                      IconChip {
-                        icon: "coffee"
-                        active: IdleManager.inhibited
-                        tooltip: "Tetap Terjaga: " + (IdleManager.inhibited ? "Ya (klik untuk normal)" : "Tidak (klik untuk cegah idle)")
-                        onClicked: IdleManager.toggleInhibit()
-                      }
-
-                      IconChip {
-                        visible: Recorder.available
-                        icon: Recorder.recording ? "stop_circle" : "videocam"
-                        active: Recorder.recording
-                        tooltip: Recorder.recording ? "Hentikan rekaman layar" : "Rekam layar penuh (wf-recorder)"
-                        onClicked: Recorder.toggleFull()
-                      }
-
-                      IconChip {
-                        visible: Recorder.available && Recorder.slurpAvailable && !Recorder.recording
-                        icon: "crop_free"
-                        tooltip: "Rekam area layar (slurp + wf-recorder)"
-                        onClicked: Recorder.startRegion()
-                      }
-
-                      IconChip {
-                        visible: hub.shotAvailable
-                        icon: "photo_camera"
-                        tooltip: "Screenshot (QuickShell-Shot) — region/window/screen/picker/QR"
-                        onClicked: hub.openShot("region")
-                      }
-
-                      IconChip {
-                        visible: hub.colorPickerAvailable
-                        icon: "colorize"
-                        tooltip: "Ambil warna dari layar (hyprpicker)"
-                        onClicked: hub.pickColor()
-                      }
-
-                      Repeater {
-                        model: hub.quickActions
-
-                        IconChip {
-                          required property var modelData
-                          icon: modelData.icon
-                          tooltip: modelData.tooltip
-                          onClicked: hub.runQuick(modelData.cmd)
-                        }
-                      }
-                    }
-
-                    Text {
-                      anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                      visible: hub.hasBattery
-                      text: "Baterai " + hub.batteryPercent + "%"
-                      color: pal.dim
-                      font.pixelSize: 11
                     }
                   }
 
-                  Column {
+                  Row {
                     width: parent.width
-                    spacing: 4
+                    spacing: 10
 
-                    Row {
-                      width: parent.width
-                      spacing: 6
-
-                      Text { text: "Volume"; color: pal.dim; font.pixelSize: 10 }
-                      Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: hub.volumePercent + "%"
-                        color: pal.dim
-                        font.pixelSize: 10
-                      }
+                    ControlToggleCard {
+                      width: (parent.width - parent.spacing) / 2
+                      icon: "wifi"
+                      title: "Wi-Fi"
+                      subtitle: hub.wifiSubtitle
+                      active: hub.hasWifi && Networking.wifiEnabled
+                      enabled: hub.hasWifi
+                      tooltip: "Wi-Fi: " + hub.wifiSubtitle
+                      onClicked: hub.toggleWifi()
                     }
 
-                    Item {
-                      id: volSlider
-                      width: parent.width
-                      height: 18
-
-                      Rectangle {
-                        id: volTrack
-                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                        height: 6
-                        radius: 3
-                        color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
-
-                        Rectangle {
-                          width: parent.width * Math.max(0, Math.min(1, (hub.sinkAudio?.volume ?? 0)))
-                          height: parent.height
-                          radius: 3
-                          color: pal.accent
-                        }
-                      }
-
-                      Rectangle {
-                        width: 12; height: 12; radius: 6
-                        color: pal.accent
-                        visible: false
-                      }
-
-                      Rectangle {
-                        width: 12; height: 12; radius: 6
-                        color: pal.accent
-                        x: Math.max(0, Math.min(volTrack.width - width, volTrack.width * Math.max(0, Math.min(1, (hub.sinkAudio?.volume ?? 0))) - width / 2))
-                        anchors.verticalCenter: parent.verticalCenter
-                      }
-
-                      MouseArea {
-                        anchors.fill: parent
-                        enabled: !!hub.sinkAudio
-                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onPressed: mouse => hub.setVolumeFromX(mouse.x, volTrack.width)
-                        onPositionChanged: mouse => {
-                          if (pressed) hub.setVolumeFromX(mouse.x, volTrack.width)
-                        }
-                      }
+                    ControlToggleCard {
+                      width: (parent.width - parent.spacing) / 2
+                      icon: "bluetooth"
+                      title: "Bluetooth"
+                      subtitle: hub.btSubtitle
+                      active: hub.hasBluetooth && hub.btAdapter.enabled
+                      enabled: hub.hasBluetooth
+                      tooltip: "Bluetooth: " + hub.btSubtitle
+                      onClicked: hub.toggleBluetooth()
                     }
+                  }
+
+                  ControlSlider {
+                    width: parent.width
+                    leadingIcon: "volume_up"
+                    label: "Volume"
+                    valueText: hub.volumePercent + "%"
+                    value: Math.max(0, Math.min(1, hub.sinkAudio?.volume ?? 0))
+                    enabled: !!hub.sinkAudio
+                    showChevron: true
+                    onSetValue: v => {
+                      if (hub.sinkAudio) hub.sinkAudio.volume = v
+                    }
+                  }
+
+                  ControlSlider {
+                    width: parent.width
+                    leadingIcon: "brightness_6"
+                    label: "Brightness"
+                    valueText: hub.brightnessAvailable ? hub.brightnessPercent + "%" : "-"
+                    value: hub.brightnessAvailable ? hub.brightnessPercent / 100 : 0
+                    enabled: hub.brightnessAvailable
+                    showChevron: true
+                    onSetValue: v => hub.setBrightness(v)
                   }
                 }
 
                 SectionCard {
+                  visible: hub.tab === "info"
                   title: "Notifikasi"
 
                   Item {
@@ -966,6 +1154,7 @@ Rectangle {
                 }
 
                 SectionCard {
+                  visible: hub.tab === "info"
                   title: "Tampilan"
 
                   Flow {

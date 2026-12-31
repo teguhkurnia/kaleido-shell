@@ -11,8 +11,9 @@ Konfigurasi [Quickshell](https://quickshell.org) pribadi untuk Arch Linux + Hypr
 - **System tray** — ikon StatusNotifierItem (Discord, Steam, Warp, udiskie, dll.) di kanan bar monitor utama (disembunyikan di monitor sekunder): hover menampilkan tooltip, klik kiri aktivasi, klik tengah aksi sekunder, scroll diteruskan ke aplikasi, klik kanan membuka menu konteks kustom (checkbox/radio, submenu inline dengan chevron beranimasi); `Esc` atau klik di luar menutup menu.
 - **Popup media** — klik pill media membuka kartu di bawah pill: artwork, judul/artis/album, progress bar (klik untuk seek bila didukung), kontrol sebelumnya/putar-jeda/berikutnya.
 - **Kalender, cuaca, pengingat & timer** — klik pill jam membuka kalender bulanan Indonesia dengan pemilihan tanggal, cuaca ringkas dari `wttr.in` (cache 30 menit), pengingat per tanggal/jam (notifikasi `notify-send` saat jatuh tempo, tersimpan di settings), dan timer 5/15/30 menit dengan hitung mundur + notifikasi; `Esc`/klik luar menutup.
-- **Pusat Kontrol** — modal kiri selebar 30% layar yang muncul dengan animasi slide dari kiri ke kanan (plus fade backdrop), desain kartu bertumpuk, dan tiga tab segmented (ikon + tooltip): `Utama`, `Wallpaper`, `Sistem`:
-  - `Utama`: kartu **Cepat** (DND, Tetap Terjaga/coffee, rekam layar penuh/area bila `wf-recorder` ada, screenshot via **QuickShell-Shot** bila terpasang, ambil warna dengan `hyprpicker`, Terminal, Mixer, Kunci, slider volume, baterai bila laptop), **Notifikasi** (DND otomatis 22:00–07:00, bersihkan, mute per aplikasi, riwayat live + tersimpan), dan **Tampilan** (mode bulan/matahari, jadwal tema 06:00–18:00, skema matugen, `Ikuti wallpaper`, serta riwayat warna terakhir yang bisa diklik untuk menyalin hex).
+- **Pusat Kontrol** — modal kiri yang muncul dengan animasi slide dari kiri ke kanan (plus fade backdrop), desain kartu bertumpuk, dan empat tab segmented (ikon + tooltip): `Utama`, `Wallpaper`, `Sistem`, `Info`. Tab `Utama` dan `Info` memakai panel ringkas selebar maksimal 500 px:
+  - `Utama`: grid 5 kolom tile ikon+label (`silent`, `muted`, `night`, `awake`, `power`, `shot`, `stop`, `color`, `clips`, `shuffle`, `lock`, `sleep`, `log out`, `restart`, `off`) dengan status aktif dan tooltip; tile yang fiturnya tidak tersedia ditampilkan redup/nonaktif; kartu **Wi-Fi** dan **Bluetooth** (subjudul SSID/On/Off/Tidak tersedia), slider **Volume**, dan slider **Brightness** (probe `brightnessctl`). Aksi memakai `Notifier`, `IdleManager`, `NightLight`, `Recorder`, `QuickShell-Shot`, `hyprpicker`, `powerprofilesctl`, `LocalWallpapers`, dan `Quickshell.execDetached`.
+  - `Info`: **Notifikasi** (DND otomatis 22:00–07:00, bersihkan, mute per aplikasi, riwayat live + tersimpan) dan **Tampilan** (mode bulan/matahari, jadwal tema 06:00–18:00, skema matugen, `Ikuti wallpaper`, serta riwayat warna terakhir yang bisa diklik untuk menyalin hex).
   - `Wallpaper`: kartu **Sumber** (Lokal default, Wallhaven, Alpha Coders + pencarian), **Monitor & orientasi** (semua/monitor tertentu, Lanskap/Portrait/Semua), **Urutan** (Teratas/Terbaru/Acak), grid masonry 2 kolom (tinggi tile mengikuti rasio gambar, wallpaper portrait tampil utuh) dengan favorit bintang (lokal), **Slideshow lokal** (Mati/5/15/60 menit), apply per monitor via `awww img -o`, cache online 10 menit.
   - `Sistem`: kartu **Perangkat output** dan **Perangkat input** (semua sink/source audio PipeWire ditampilkan sebagai chip radio + tooltip; klik untuk menjadikan default via `Pipewire.preferredDefaultAudioSink/Source`), **Volume per aplikasi** (stream PipeWire aktif dengan slider & mute), **Jaringan dan Bluetooth** (hanya tampil jika perangkat/adaptor ada), **Profil daya** (bila `powerprofilesctl` mendukung >1 profil), **Night light** (bila `hyprsunset` ada: toggle + jadwal), **Ringkasan** (uptime/load/suhu + meter RAM/Disk/Baterai), dan **Proses teratas**.
 - **Pengaturan persisten** — `Settings.qml` menyimpan `~/.config/quickshell/settings.json`: jadwal tema, DND otomatis, konfigurasi wallpaper (sumber, urutan, slideshow, monitor, orientasi, wallpaper per-monitor), night light, idle, jadwal pengingat, timer, dan riwayat warna. Perubahan dari UI langsung tersimpan.
@@ -40,10 +41,10 @@ Konfigurasi [Quickshell](https://quickshell.org) pribadi untuk Arch Linux + Hypr
 | `SUPER + X` | Menu daya (`qs ipc call ui power`) |
 | `SUPER + L` | Kunci layar (`qs ipc call ui lock`) |
 | `SUPER + N` | Buka/tutup Pusat Kontrol tab notifikasi (`qs ipc call notif togglePanel`) |
-| `SUPER + S` | Screenshot region dengan QuickShell-Shot (`~/.local/bin/quickshell-shot-open.sh region`) |
-| `SUPER + Print` | Screenshot layar penuh dengan QuickShell-Shot (`~/.local/bin/quickshell-shot-open.sh screen`) |
+| `SUPER + S` | Screenshot region dengan QuickShell-Shot (`quickshell-shot/quickshell-shot-open.sh region`) |
+| `SUPER + Print` | Screenshot layar penuh dengan QuickShell-Shot (`quickshell-shot/quickshell-shot-open.sh screen`) |
 
-Klik tombol `auto_awesome` di kiri topbar juga membuka Pusat Kontrol. Saat QuickShell-Shot terpasang, tombol kamera muncul di kartu **Cepat** tab `Utama`.
+Klik tombol `auto_awesome` di kiri topbar juga membuka Pusat Kontrol. Saat QuickShell-Shot terpasang, tile `shot` pada tab `Utama` membuka screenshot area.
 
 ### IPC
 
@@ -66,7 +67,7 @@ qs ipc call notif clear
 
 - **Runtime**: Quickshell 0.3.2+, Qt 6 QML, Hyprland pada Wayland, `lua` config Hyprland (`hl.dsp.focus` dipakai untuk pill workspace).
 - **Alat eksternal wajib**: `awww` (+ `awww-daemon`), `matugen`, `curl`, `cliphist` + `wl-copy`/`wl-paste`, `brightnessctl`, `kitty`, `btop`, `pavucontrol`, `notify-send` (libnotify), `jq`, ImageMagick (`identify` untuk dimensi wallpaper lokal), `lua`? (tidak; config), `wl-copy`.
-- **Opsional sesuai fitur/perangkat**: `qalc` (kalkulator), `sensors` (suhu), `powerprofilesctl` (profil daya), `hyprpicker` (ambil warna), `hyprsunset` (night light), `wf-recorder` (+ `slurp` untuk area, `fuser` untuk deteksi kamera), `polkit` agent, **QuickShell-Shot** (`~/.config/quickshell-shot/shell.qml` + `~/.local/bin/qsua-shot`, helper `~/.local/bin/quickshell-shot-open.sh`; tombol kamera hanya tampil bila terpasang). Wi-Fi/Bluetooth/baterai otomatis disembunyikan bila tidak ada perangkat/adapter.
+- **Opsional sesuai fitur/perangkat**: `qalc` (kalkulator), `sensors` (suhu), `powerprofilesctl` (profil daya), `hyprpicker` (ambil warna), `hyprsunset` (night light), `wf-recorder` (+ `slurp` untuk area, `fuser` untuk deteksi kamera), `polkit` agent, **QuickShell-Shot** (terintegrasi di `quickshell-shot/`: `shell.qml`, `shot/`, `bin/qsua-shot`, helper `quickshell-shot-open.sh`; tombol kamera hanya tampil bila terpasang). Wi-Fi/Bluetooth/baterai otomatis disembunyikan bila tidak ada perangkat/adapter.
 - **Font**: `Material Symbols Rounded` dan font emoji (Noto Color Emoji).
 - **Greeter boot (opsional)**: `greetd` + `cage`; sesi Hyprland dijalankan via `uwsm start -e -D Hyprland hyprland.desktop`.
 - **Lainnya**: layanan PAM `/etc/pam.d/login`; data emoji dari `/usr/share/oh-my-zsh/plugins/emoji/gemoji_db.json` (fallback CSV rofimoji).
@@ -121,17 +122,18 @@ Tanpa key, pilih chip sumber **Wallhaven** di tab `Wallpaper` (tidak memerlukan 
 
 ## Struktur File
 
-Struktur folder mengikuti domain: `shell.qml` tetap di root sebagai entry config default, komponen kecil di `components/`, widget bar di `bar/`, Pusat Kontrol di `panels/`, jendela mandiri/overlay di `windows/`, singleton/state di `services/` (dengan `services/qmldir` untuk deklarasi singleton), dan greeter boot terpisah di `greeter/`.
+Struktur folder mengikuti domain: `shell.qml` tetap di root sebagai entry config default, komponen kecil di `components/`, widget bar di `bar/`, Pusat Kontrol di `panels/`, jendela mandiri/overlay di `windows/`, singleton/state di `services/` (dengan `services/qmldir` untuk deklarasi singleton), greeter boot terpisah di `greeter/`, dan studio screenshot standalone QuickShell-Shot di `quickshell-shot/` (config Quickshell terpisah dengan `//@ pragma UseQApplication`, binary `bin/qsua-shot`, serta launcher `quickshell-shot-open.sh`).
 
 ```text
 .
 ├── shell.qml
 ├── services/        Theme, Settings, ScreenPalette, Notifier, Ipc, Osd, dll + qmldir
-├── components/      BarIcon, BarLabel, HoverTip, IconChip, Pill, PanelChip, SectionCard, MeterBar, NotificationCard, SavedNotificationCard
+├── components/      BarIcon, BarLabel, HoverTip, IconChip, Pill, PanelChip, SectionCard, MeterBar, NotificationCard, SavedNotificationCard, ControlTile, ControlToggleCard, ControlSlider
 ├── bar/             Bar, Workspaces, ClockPill, StatusArea, MediaPill, Tray*, PrivacyIndicator, RecorderIndicator, PowerButton
 ├── panels/          ControlCenter, SystemPanel
 ├── windows/         DesktopClock, VolumeOsd, BrightnessOsd, DimOverlay, NotificationPopups, Launcher, Lock, PolkitDialog
 ├── greeter/         Greeter.qml (standalone greetd config)
+├── quickshell-shot/ shell.qml, shot/, bin/qsua-shot, quickshell-shot-open.sh, docs/, LICENSE, README.md, VERSION
 ├── assets/          screenshot.png
 ├── README.md, AGENTS.md, .gitignore
 └── settings.json    runtime (gitignored)
@@ -151,8 +153,9 @@ Nama file di tabel mengikuti folder pada struktur di atas (mis. `Theme.qml` → 
 | `Bar.qml` | Topbar: layout, sudut cekung, tombol pusat kontrol, judul, workspace, jam, status, `IdleInhibitor` |
 | `StatusArea.qml` | Pill status, polling `/proc` & brightness, volume/mic, LAN, baterai; memuat `Tray`, `MediaPill`, `PowerButton`, indikator privasi/rekam/idle |
 | `Tray.qml`, `TrayMenu.qml`, `TrayMenuItem.qml`, `TrayTooltip.qml` | Ikon system tray (SNI, monitor utama) + tooltip + menu kustom |
-| `ControlCenter.qml` | Tombol `auto_awesome` + modal Pusat Kontrol (tab `Utama`, `Wallpaper`, `Sistem`) |
+| `ControlCenter.qml` | Tombol `auto_awesome` + modal Pusat Kontrol (tab `Utama`, `Wallpaper`, `Sistem`, `Info`) |
 | `SystemPanel.qml`, `PanelChip.qml` | Isi tab `Sistem`: audio, volume per aplikasi, Wi-Fi/Bluetooth kondisional, profil daya, night light, baterai, ringkasan & proses |
+| `ControlTile.qml`, `ControlToggleCard.qml`, `ControlSlider.qml` | Tile ikon+label, kartu toggle Wi-Fi/Bluetooth, dan kartu slider Volume/Brightness untuk tab `Utama` |
 | `IconChip.qml`, `HoverTip.qml` | Tombol ikon dengan tooltip dan popup tooltip ringan non-fokus |
 | `SectionCard.qml`, `MeterBar.qml` | Kartu seksi berjudul dan bar meter label + progres + persentase |
 | `LocalWallpapers.qml` | Singleton: scan wallpaper lokal (dimensi via `identify`), favorit persisten, slideshow |
@@ -168,6 +171,9 @@ Nama file di tabel mengikuti folder pada struktur di atas (mis. `Theme.qml` → 
 | `PowerButton.qml` | Modal pusat daya |
 | `Lock.qml` | Kunci layar (ext-session-lock + PAM) |
 | `greeter/Greeter.qml` | Greeter login boot greetd (`FloatingWindow` + `Quickshell.Services.Greetd`); dijalankan di dalam cage, tidak di-instantiate oleh `shell.qml` |
+| `quickshell-shot/shell.qml`, `quickshell-shot/shot/*` | QuickShell-Shot standalone (region/window/screen/picker/QR, anotasi, pin, toast); service sendiri via `qs -p .../quickshell-shot/shell.qml`, tidak dimuat oleh `shell.qml` default |
+| `quickshell-shot/bin/qsua-shot` | Binary Rust QuickShell-Shot v1.0.0 (patch `copy_temp`; copy via `wl-copy`, `Ctrl+C` di `ShotOverlay.qml`) |
+| `quickshell-shot/quickshell-shot-open.sh` | Launcher `shot open <mode>`; menghidupkan service QuickShell-Shot bila belum berjalan |
 | `DesktopClock.qml`, `Workspaces.qml`, `Pill.qml`, `BarIcon.qml`, `BarLabel.qml` | Jam desktop, pill workspace dan komponen kecil bar |
 
 Panduan pengembangan/AI ada di [`AGENTS.md`](AGENTS.md).
