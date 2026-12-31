@@ -26,6 +26,7 @@ Rectangle {
   property string monitor: Settings.wallpaperMonitor
   property string orientation: Settings.wallpaperOrientation
   property bool colorPickerAvailable: false
+  property bool shotAvailable: false
   readonly property var monitorChoices: ["all"].concat((Quickshell.screens ?? []).map(s => s.name))
   property string apiKey: ""
   property bool loading: false
@@ -93,6 +94,7 @@ Rectangle {
   Component.onCompleted: {
     Settings.ensureMonitors((Quickshell.screens ?? []).map(s => s.name))
     colorProbeProc.running = true
+    shotProbeProc.running = true
   }
 
   function pickColor() {
@@ -403,6 +405,15 @@ Rectangle {
     Quickshell.execDetached(cmd)
   }
 
+  function openShot(mode) {
+    hub.closeModal()
+    Quickshell.execDetached([
+      "sh",
+      (Quickshell.env("HOME") ?? "") + "/.local/bin/quickshell-shot-open.sh",
+      String(mode ?? "region")
+    ])
+  }
+
   Process {
     id: searchProc
     stdout: StdioCollector {
@@ -441,6 +452,14 @@ Rectangle {
     command: ["sh", "-c", "command -v hyprpicker >/dev/null 2>&1 && echo yes || echo no"]
     stdout: StdioCollector {
       onStreamFinished: hub.colorPickerAvailable = text.trim() === "yes"
+    }
+  }
+
+  Process {
+    id: shotProbeProc
+    command: ["sh", "-c", "test -f \"$HOME/.config/quickshell-shot/shell.qml\" && test -f \"$HOME/.local/bin/quickshell-shot-open.sh\" && { test -x \"$HOME/.local/bin/qsua-shot\" || command -v qsua-shot >/dev/null 2>&1; }"]
+    onExited: (exitCode, exitStatus) => {
+      hub.shotAvailable = exitCode === 0
     }
   }
 
@@ -775,6 +794,13 @@ Rectangle {
                         icon: "crop_free"
                         tooltip: "Rekam area layar (slurp + wf-recorder)"
                         onClicked: Recorder.startRegion()
+                      }
+
+                      IconChip {
+                        visible: hub.shotAvailable
+                        icon: "photo_camera"
+                        tooltip: "Screenshot (QuickShell-Shot) — region/window/screen/picker/QR"
+                        onClicked: hub.openShot("region")
                       }
 
                       IconChip {

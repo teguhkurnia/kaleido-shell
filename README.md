@@ -12,7 +12,7 @@ Konfigurasi [Quickshell](https://quickshell.org) pribadi untuk Arch Linux + Hypr
 - **Popup media** — klik pill media membuka kartu di bawah pill: artwork, judul/artis/album, progress bar (klik untuk seek bila didukung), kontrol sebelumnya/putar-jeda/berikutnya.
 - **Kalender, cuaca, pengingat & timer** — klik pill jam membuka kalender bulanan Indonesia dengan pemilihan tanggal, cuaca ringkas dari `wttr.in` (cache 30 menit), pengingat per tanggal/jam (notifikasi `notify-send` saat jatuh tempo, tersimpan di settings), dan timer 5/15/30 menit dengan hitung mundur + notifikasi; `Esc`/klik luar menutup.
 - **Pusat Kontrol** — modal kiri selebar 30% layar yang muncul dengan animasi slide dari kiri ke kanan (plus fade backdrop), desain kartu bertumpuk, dan tiga tab segmented (ikon + tooltip): `Utama`, `Wallpaper`, `Sistem`:
-  - `Utama`: kartu **Cepat** (DND, Tetap Terjaga/coffee, rekam layar penuh/area bila `wf-recorder` ada, ambil warna dengan `hyprpicker`, Terminal, Mixer, Kunci, slider volume, baterai bila laptop), **Notifikasi** (DND otomatis 22:00–07:00, bersihkan, mute per aplikasi, riwayat live + tersimpan), dan **Tampilan** (mode bulan/matahari, jadwal tema 06:00–18:00, skema matugen, `Ikuti wallpaper`, serta riwayat warna terakhir yang bisa diklik untuk menyalin hex).
+  - `Utama`: kartu **Cepat** (DND, Tetap Terjaga/coffee, rekam layar penuh/area bila `wf-recorder` ada, screenshot via **QuickShell-Shot** bila terpasang, ambil warna dengan `hyprpicker`, Terminal, Mixer, Kunci, slider volume, baterai bila laptop), **Notifikasi** (DND otomatis 22:00–07:00, bersihkan, mute per aplikasi, riwayat live + tersimpan), dan **Tampilan** (mode bulan/matahari, jadwal tema 06:00–18:00, skema matugen, `Ikuti wallpaper`, serta riwayat warna terakhir yang bisa diklik untuk menyalin hex).
   - `Wallpaper`: kartu **Sumber** (Lokal default, Wallhaven, Alpha Coders + pencarian), **Monitor & orientasi** (semua/monitor tertentu, Lanskap/Portrait/Semua), **Urutan** (Teratas/Terbaru/Acak), grid masonry 2 kolom (tinggi tile mengikuti rasio gambar, wallpaper portrait tampil utuh) dengan favorit bintang (lokal), **Slideshow lokal** (Mati/5/15/60 menit), apply per monitor via `awww img -o`, cache online 10 menit.
   - `Sistem`: kartu **Perangkat output** dan **Perangkat input** (semua sink/source audio PipeWire ditampilkan sebagai chip radio + tooltip; klik untuk menjadikan default via `Pipewire.preferredDefaultAudioSink/Source`), **Volume per aplikasi** (stream PipeWire aktif dengan slider & mute), **Jaringan dan Bluetooth** (hanya tampil jika perangkat/adaptor ada), **Profil daya** (bila `powerprofilesctl` mendukung >1 profil), **Night light** (bila `hyprsunset` ada: toggle + jadwal), **Ringkasan** (uptime/load/suhu + meter RAM/Disk/Baterai), dan **Proses teratas**.
 - **Pengaturan persisten** — `Settings.qml` menyimpan `~/.config/quickshell/settings.json`: jadwal tema, DND otomatis, konfigurasi wallpaper (sumber, urutan, slideshow, monitor, orientasi, wallpaper per-monitor), night light, idle, jadwal pengingat, timer, dan riwayat warna. Perubahan dari UI langsung tersimpan.
@@ -40,8 +40,10 @@ Konfigurasi [Quickshell](https://quickshell.org) pribadi untuk Arch Linux + Hypr
 | `SUPER + X` | Menu daya (`qs ipc call ui power`) |
 | `SUPER + L` | Kunci layar (`qs ipc call ui lock`) |
 | `SUPER + N` | Buka/tutup Pusat Kontrol tab notifikasi (`qs ipc call notif togglePanel`) |
+| `SUPER + S` | Screenshot region dengan QuickShell-Shot (`~/.local/bin/quickshell-shot-open.sh region`) |
+| `SUPER + Print` | Screenshot layar penuh dengan QuickShell-Shot (`~/.local/bin/quickshell-shot-open.sh screen`) |
 
-Klik tombol `auto_awesome` di kiri topbar juga membuka Pusat Kontrol.
+Klik tombol `auto_awesome` di kiri topbar juga membuka Pusat Kontrol. Saat QuickShell-Shot terpasang, tombol kamera muncul di kartu **Cepat** tab `Utama`.
 
 ### IPC
 
@@ -64,7 +66,7 @@ qs ipc call notif clear
 
 - **Runtime**: Quickshell 0.3.2+, Qt 6 QML, Hyprland pada Wayland, `lua` config Hyprland (`hl.dsp.focus` dipakai untuk pill workspace).
 - **Alat eksternal wajib**: `awww` (+ `awww-daemon`), `matugen`, `curl`, `cliphist` + `wl-copy`/`wl-paste`, `brightnessctl`, `kitty`, `btop`, `pavucontrol`, `notify-send` (libnotify), `jq`, ImageMagick (`identify` untuk dimensi wallpaper lokal), `lua`? (tidak; config), `wl-copy`.
-- **Opsional sesuai fitur/perangkat**: `qalc` (kalkulator), `sensors` (suhu), `powerprofilesctl` (profil daya), `hyprpicker` (ambil warna), `hyprsunset` (night light), `wf-recorder` (+ `slurp` untuk area, `fuser` untuk deteksi kamera), `polkit` agent. Wi-Fi/Bluetooth/baterai otomatis disembunyikan bila tidak ada perangkat/adapter.
+- **Opsional sesuai fitur/perangkat**: `qalc` (kalkulator), `sensors` (suhu), `powerprofilesctl` (profil daya), `hyprpicker` (ambil warna), `hyprsunset` (night light), `wf-recorder` (+ `slurp` untuk area, `fuser` untuk deteksi kamera), `polkit` agent, **QuickShell-Shot** (`~/.config/quickshell-shot/shell.qml` + `~/.local/bin/qsua-shot`, helper `~/.local/bin/quickshell-shot-open.sh`; tombol kamera hanya tampil bila terpasang). Wi-Fi/Bluetooth/baterai otomatis disembunyikan bila tidak ada perangkat/adapter.
 - **Font**: `Material Symbols Rounded` dan font emoji (Noto Color Emoji).
 - **Greeter boot (opsional)**: `greetd` + `cage`; sesi Hyprland dijalankan via `uwsm start -e -D Hyprland hyprland.desktop`.
 - **Lainnya**: layanan PAM `/etc/pam.d/login`; data emoji dari `/usr/share/oh-my-zsh/plugins/emoji/gemoji_db.json` (fallback CSV rofimoji).
