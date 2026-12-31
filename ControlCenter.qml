@@ -495,8 +495,9 @@ Rectangle {
   // Modal samping 30% lebar layar, tinggi penuh di bawah topbar pada layer Overlay
   PanelWindow {
     id: modal
+    property bool shown: false
     screen: hub.barWindow.screen
-    visible: hub.open
+    visible: shown
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: hub.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     exclusiveZone: -1
@@ -504,14 +505,87 @@ Rectangle {
     margins { top: pal.barHeight }
     color: "transparent"
 
+    function hiddenX() {
+      return -(Math.max(0, hub.barWindow.width ?? 0) * 0.30 + 24)
+    }
+
+    function showAnimated() {
+      slideOut.stop()
+      fadeOut.stop()
+      slideIn.stop()
+      fadeIn.stop()
+      shown = true
+      panel.x = hiddenX()
+      backdrop.opacity = 0
+      slideIn.restart()
+      fadeIn.restart()
+    }
+
+    function hideAnimated() {
+      if (!shown) return
+      slideIn.stop()
+      fadeIn.stop()
+      slideOut.restart()
+      fadeOut.restart()
+    }
+
+    Connections {
+      target: hub
+      function onOpenChanged() {
+        if (hub.open) modal.showAnimated()
+        else modal.hideAnimated()
+      }
+    }
+
+    Component.onCompleted: if (hub.open) modal.showAnimated()
+
     onVisibleChanged: {
       if (visible) backdrop.forceActiveFocus()
+    }
+
+    NumberAnimation {
+      id: slideIn
+      target: panel
+      property: "x"
+      from: modal.hiddenX()
+      to: 12
+      duration: 260
+      easing.type: Easing.OutCubic
+    }
+
+    NumberAnimation {
+      id: slideOut
+      target: panel
+      property: "x"
+      to: modal.hiddenX()
+      duration: 200
+      easing.type: Easing.InCubic
+      onFinished: if (!hub.open) modal.shown = false
+    }
+
+    NumberAnimation {
+      id: fadeIn
+      target: backdrop
+      property: "opacity"
+      to: 1
+      duration: 220
+      easing.type: Easing.OutCubic
+    }
+
+    NumberAnimation {
+      id: fadeOut
+      target: backdrop
+      property: "opacity"
+      to: 0
+      duration: 180
+      easing.type: Easing.InCubic
     }
 
     Rectangle {
       id: backdrop
       property var pal: hub.pal
       anchors.fill: parent
+      opacity: 0
       color: Qt.rgba(0, 0, 0, 0.45)
       focus: true
       Keys.onEscapePressed: hub.closeModal()
@@ -552,9 +626,10 @@ Rectangle {
       Rectangle {
         id: panel
         anchors {
-          top: parent.top; bottom: parent.bottom; left: parent.left
-          topMargin: 10; bottomMargin: 12; leftMargin: 12
+          top: parent.top; bottom: parent.bottom
+          topMargin: 10; bottomMargin: 12
         }
+        x: 12
         width: parent.width * 0.30
         radius: 20
         color: pal.bg
