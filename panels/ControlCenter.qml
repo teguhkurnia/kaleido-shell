@@ -27,8 +27,19 @@ Rectangle {
   property string sort: Settings.wallpaperSort
   property string monitor: Settings.wallpaperMonitor
   property string orientation: Settings.wallpaperOrientation
-  property bool showAppearancePanel: false
+  property string wallpaperMenu: ""
   property bool showMoreMenu: false
+  readonly property var orientationOptions: [
+    { label: "Semua", value: "all" },
+    { label: "Lanskap", value: "landscape" },
+    { label: "Portrait", value: "portrait" }
+  ]
+  readonly property var slideshowOptions: [
+    { label: "Mati", value: "off", minutes: 0 },
+    { label: "5 menit", value: "5", minutes: 5 },
+    { label: "15 menit", value: "15", minutes: 15 },
+    { label: "60 menit", value: "60", minutes: 60 }
+  ]
   readonly property string orientationLabel: hub.orientation === "all" ? "Semua" : (hub.orientation === "landscape" ? "Lanskap" : "Portrait")
   readonly property string slideshowLabel: !LocalWallpapers.slideshowEnabled ? "Mati" : (LocalWallpapers.slideshowMinutes + " menit")
   readonly property string appearanceLabel: hub.schemeLabel(pal.matugenType) + " • " + (pal.matugenMode === "dark" ? "Gelap" : "Terang")
@@ -212,18 +223,6 @@ Rectangle {
     return s.height > s.width ? "smartphone" : "desktop_windows"
   }
 
-  function cycleOrientation() {
-    const next = hub.orientation === "all" ? "landscape" : (hub.orientation === "landscape" ? "portrait" : "all")
-    hub.setOrientation(next)
-  }
-
-  function cycleSlideshow() {
-    if (!LocalWallpapers.slideshowEnabled) Settings.setSlideshow(true, 5)
-    else if (LocalWallpapers.slideshowMinutes === 5) Settings.setSlideshow(true, 15)
-    else if (LocalWallpapers.slideshowMinutes === 15) Settings.setSlideshow(true, 60)
-    else Settings.setSlideshow(false, LocalWallpapers.slideshowMinutes)
-  }
-
   function isAppliedItem(item) {
     if (!item) return false
     if (hub.appliedId === item.id) return true
@@ -245,7 +244,7 @@ Rectangle {
   }
 
   function selectTab(value) {
-    hub.showAppearancePanel = false
+    hub.wallpaperMenu = ""
     hub.showMoreMenu = false
     if (value === "wallpaper") hub.openWallpaperTab()
     else {
@@ -272,14 +271,14 @@ Rectangle {
     hub.open = true
     hub.tab = "utama"
     hub.notice = ""
-    hub.showAppearancePanel = false
+    hub.wallpaperMenu = ""
     hub.showMoreMenu = false
   }
 
   function openWallpaperTab() {
     hub.tab = "wallpaper"
     hub.notice = ""
-    hub.showAppearancePanel = false
+    hub.wallpaperMenu = ""
     hub.showMoreMenu = false
     if (hub.source !== "local" && hub.apiKey === "") apiKeyFile.reload()
     if (hub.source === "local") {
@@ -1573,13 +1572,16 @@ Rectangle {
                 }
 
                 Rectangle {
+                  id: orientationBtn
                   anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                   width: orientationRow.implicitWidth + 26
                   height: 32
                   radius: 16
                   color: pal.card
                   border.width: 1
-                  border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+                  border.color: hub.wallpaperMenu === "orientation"
+                    ? pal.accent
+                    : Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
                   Row {
                     id: orientationRow
@@ -1594,7 +1596,7 @@ Rectangle {
                     }
                     Text {
                       anchors.verticalCenter: parent.verticalCenter
-                      text: "expand_more"
+                      text: hub.wallpaperMenu === "orientation" ? "expand_less" : "expand_more"
                       font.family: "Material Symbols Rounded"
                       font.pixelSize: 16
                       color: pal.dim
@@ -1606,12 +1608,15 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: hub.cycleOrientation()
+                    onClicked: {
+                      hub.showMoreMenu = false
+                      hub.wallpaperMenu = hub.wallpaperMenu === "orientation" ? "" : "orientation"
+                    }
                   }
 
                   HoverTip {
                     anchorItem: parent
-                    text: "Klik untuk ganti orientasi: Semua → Lanskap → Portrait"
+                    text: "Pilih orientasi wallpaper"
                     visible: orientMouse.containsMouse
                   }
                 }
@@ -1643,7 +1648,9 @@ Rectangle {
                 width: slideshowRow.implicitWidth + 26
                 color: pal.card
                 border.width: 1
-                border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+                border.color: hub.wallpaperMenu === "slideshow"
+                  ? pal.accent
+                  : Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
                 Row {
                   id: slideshowRow
@@ -1656,7 +1663,7 @@ Rectangle {
                     font.pixelSize: 11
                   }
                   Text {
-                    text: "expand_more"
+                    text: hub.wallpaperMenu === "slideshow" ? "expand_less" : "expand_more"
                     font.family: "Material Symbols Rounded"
                     font.pixelSize: 16
                     color: pal.dim
@@ -1668,12 +1675,15 @@ Rectangle {
                   anchors.fill: parent
                   hoverEnabled: true
                   cursorShape: Qt.PointingHandCursor
-                  onClicked: hub.cycleSlideshow()
+                  onClicked: {
+                    hub.showMoreMenu = false
+                    hub.wallpaperMenu = hub.wallpaperMenu === "slideshow" ? "" : "slideshow"
+                  }
                 }
 
                 HoverTip {
                   anchorItem: slideshowBtn
-                  text: "Klik untuk ganti interval slideshow"
+                  text: "Pilih interval slideshow"
                   visible: slideshowMouse.containsMouse
                 }
               }
@@ -1686,7 +1696,9 @@ Rectangle {
                 width: appearanceRow.implicitWidth + 26
                 color: pal.card
                 border.width: 1
-                border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+                border.color: hub.wallpaperMenu === "appearance"
+                  ? pal.accent
+                  : Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
                 Row {
                   id: appearanceRow
@@ -1699,7 +1711,7 @@ Rectangle {
                     font.pixelSize: 11
                   }
                   Text {
-                    text: "chevron_right"
+                    text: hub.wallpaperMenu === "appearance" ? "expand_less" : "expand_more"
                     font.family: "Material Symbols Rounded"
                     font.pixelSize: 16
                     color: pal.dim
@@ -1711,7 +1723,10 @@ Rectangle {
                   anchors.fill: parent
                   hoverEnabled: true
                   cursorShape: Qt.PointingHandCursor
-                  onClicked: hub.showAppearancePanel = !hub.showAppearancePanel
+                  onClicked: {
+                    hub.showMoreMenu = false
+                    hub.wallpaperMenu = hub.wallpaperMenu === "appearance" ? "" : "appearance"
+                  }
                 }
 
                 HoverTip {
@@ -1743,7 +1758,10 @@ Rectangle {
                   anchors.fill: parent
                   hoverEnabled: true
                   cursorShape: Qt.PointingHandCursor
-                  onClicked: hub.showMoreMenu = !hub.showMoreMenu
+                  onClicked: {
+                    hub.wallpaperMenu = ""
+                    hub.showMoreMenu = !hub.showMoreMenu
+                  }
                 }
 
                 HoverTip {
@@ -1756,14 +1774,30 @@ Rectangle {
 
             Rectangle {
               id: appearancePanel
-              visible: hub.showAppearancePanel
-              anchors { left: parent.left; right: parent.right; bottom: wpFooter.top; bottomMargin: 8 }
-              height: Math.min(320, appearanceCol.implicitHeight + 24)
-              radius: 16
-              color: pal.bg
+              visible: hub.wallpaperMenu === "appearance"
+              readonly property point sourcePos: {
+                let p = appearanceBtn
+                while (p && p !== wallpaperTab) {
+                  p.x
+                  p.y
+                  p = p.parent
+                }
+                return appearanceBtn.mapToItem(wallpaperTab, 0, 0)
+              }
+              width: Math.min(wallpaperTab.width, Math.max(appearanceBtn.width, 320))
+              height: Math.min(340, appearanceCol.implicitHeight + 24)
+              x: Math.max(0, Math.min(wallpaperTab.width - width, sourcePos.x + appearanceBtn.width - width))
+              y: Math.max(0, sourcePos.y - height - 6)
+              radius: 14
+              color: pal.card
               border.width: 1
-              border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.12)
-              z: 70
+              border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.14)
+              z: 95
+
+              MouseArea {
+                anchors.fill: parent
+                onPressed: mouse.accepted = true
+              }
 
               Flickable {
                 anchors.fill: parent
@@ -2138,6 +2172,186 @@ Rectangle {
               text: "Memuat wallpaper..."
               color: pal.dim
               font.pixelSize: 11
+            }
+
+            MouseArea {
+              visible: hub.wallpaperMenu !== ""
+              anchors.fill: parent
+              z: 90
+              onClicked: hub.wallpaperMenu = ""
+            }
+
+            // Dropdown orientasi di bawah trigger
+            Rectangle {
+              id: orientationMenu
+              visible: hub.wallpaperMenu === "orientation"
+              readonly property point sourcePos: {
+                let p = orientationBtn
+                while (p && p !== wallpaperTab) {
+                  p.x
+                  p.y
+                  p = p.parent
+                }
+                return orientationBtn.mapToItem(wallpaperTab, 0, 0)
+              }
+              width: orientationBtn.width
+              height: orientationCol.implicitHeight + 16
+              x: Math.max(0, Math.min(wallpaperTab.width - width, sourcePos.x))
+              y: Math.min(wallpaperTab.height - height, sourcePos.y + orientationBtn.height + 6)
+              radius: 14
+              color: pal.card
+              border.width: 1
+              border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.14)
+              z: 95
+
+              MouseArea {
+                anchors.fill: parent
+                onPressed: mouse.accepted = true
+              }
+
+              Column {
+                id: orientationCol
+                x: 6
+                y: 6
+                width: parent.width - 12
+                spacing: 2
+
+                Repeater {
+                  model: hub.orientationOptions
+
+                  Rectangle {
+                    id: orientOption
+                    required property var modelData
+                    readonly property bool selected: hub.orientation === modelData.value
+                    width: parent.width
+                    height: 34
+                    radius: 9
+                    color: optMouse.containsMouse || optMouse.pressed
+                      ? Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.1)
+                      : (selected ? Qt.rgba(pal.accent.r, pal.accent.g, pal.accent.b, 0.16) : "transparent")
+
+                    Row {
+                      anchors { left: parent.left; leftMargin: 10; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                      spacing: 8
+
+                      Text {
+                        width: parent.width - 24
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData.label
+                        color: orientOption.selected ? pal.accent : pal.fg
+                        font.pixelSize: 11
+                      }
+                      Text {
+                        visible: orientOption.selected
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "check"
+                        font.family: "Material Symbols Rounded"
+                        font.pixelSize: 15
+                        color: pal.accent
+                      }
+                    }
+
+                    MouseArea {
+                      id: optMouse
+                      anchors.fill: parent
+                      hoverEnabled: true
+                      cursorShape: Qt.PointingHandCursor
+                      onClicked: {
+                        hub.setOrientation(modelData.value)
+                        hub.wallpaperMenu = ""
+                      }
+                    }
+                  }
+                }
+              }
+            }
+
+            // Dropdown slideshow di atas trigger footer
+            Rectangle {
+              id: slideshowMenu
+              visible: hub.wallpaperMenu === "slideshow"
+              readonly property point sourcePos: {
+                let p = slideshowBtn
+                while (p && p !== wallpaperTab) {
+                  p.x
+                  p.y
+                  p = p.parent
+                }
+                return slideshowBtn.mapToItem(wallpaperTab, 0, 0)
+              }
+              width: slideshowBtn.width
+              height: slideshowCol.implicitHeight + 16
+              x: Math.max(0, Math.min(wallpaperTab.width - width, sourcePos.x))
+              y: Math.max(0, sourcePos.y - height - 6)
+              radius: 14
+              color: pal.card
+              border.width: 1
+              border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.14)
+              z: 95
+
+              MouseArea {
+                anchors.fill: parent
+                onPressed: mouse.accepted = true
+              }
+
+              Column {
+                id: slideshowCol
+                x: 6
+                y: 6
+                width: parent.width - 12
+                spacing: 2
+
+                Repeater {
+                  model: hub.slideshowOptions
+
+                  Rectangle {
+                    id: slideOption
+                    required property var modelData
+                    readonly property bool selected: modelData.value === "off"
+                      ? !LocalWallpapers.slideshowEnabled
+                      : (LocalWallpapers.slideshowEnabled && LocalWallpapers.slideshowMinutes === modelData.minutes)
+                    width: parent.width
+                    height: 34
+                    radius: 9
+                    color: slideMouse.containsMouse || slideMouse.pressed
+                      ? Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.1)
+                      : (selected ? Qt.rgba(pal.accent.r, pal.accent.g, pal.accent.b, 0.16) : "transparent")
+
+                    Row {
+                      anchors { left: parent.left; leftMargin: 10; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                      spacing: 8
+
+                      Text {
+                        width: parent.width - 24
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData.label
+                        color: slideOption.selected ? pal.accent : pal.fg
+                        font.pixelSize: 11
+                      }
+                      Text {
+                        visible: slideOption.selected
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "check"
+                        font.family: "Material Symbols Rounded"
+                        font.pixelSize: 15
+                        color: pal.accent
+                      }
+                    }
+
+                    MouseArea {
+                      id: slideMouse
+                      anchors.fill: parent
+                      hoverEnabled: true
+                      cursorShape: Qt.PointingHandCursor
+                      onClicked: {
+                        const minutes = modelData.minutes > 0 ? modelData.minutes : LocalWallpapers.slideshowMinutes
+                        Settings.setSlideshow(modelData.minutes > 0, minutes)
+                        hub.wallpaperMenu = ""
+                      }
+                    }
+                  }
+                }
+              }
             }
           }
 
