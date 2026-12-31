@@ -16,8 +16,6 @@ PanelWindow {
   readonly property int flareW: Theme.minimalFlareWidth
   readonly property int flareH: Theme.minimalFlareHeight
   readonly property int radius: Theme.minimalBottomRadius
-  readonly property int frameBezel: Theme.minimalTopBezel
-  readonly property int frameRadius: Theme.minimalTabHeight
   readonly property int leftW: Theme.minimalLeftWidth
   readonly property int centerW: Math.min(Theme.minimalCenterWidth, width - leftW - Theme.minimalRightWidth)
   readonly property int rightW: Theme.minimalRightWidth
@@ -27,30 +25,9 @@ PanelWindow {
   color: "transparent"
   anchors { top: true; bottom: true; left: true; right: true }
   exclusiveZone: -1
-  WlrLayershell.layer: WlrLayer.Top
+  WlrLayershell.layer: WlrLayer.Background
   WlrLayershell.namespace: "kaleido-backdrop"
   mask: Region {}
-
-  // Port ConvexFrameBezel: outer gelap minus lubang desktop rounded (padding kiri/kanan/bawah)
-  function framePath(W, H, b, r) {
-    if (W <= 0 || H <= 0) return ""
-    const inX = b
-    const inY = 0
-    const inW = W - 2 * b
-    const inH = H - b
-    const k = r * 0.552285
-    let p = `M 0 0 L ${W} 0 L ${W} ${H} L 0 ${H} Z `
-    p += `M ${inX} ${inY + r} `
-    p += `L ${inX} ${inY + inH - r} `
-    p += `C ${inX} ${inY + inH - r + k}, ${inX + r - k} ${inY + inH}, ${inX + r} ${inY + inH} `
-    p += `L ${inX + inW - r} ${inY + inH} `
-    p += `C ${inX + inW - r + k} ${inY + inH}, ${inX + inW} ${inY + inH - r + k}, ${inX + inW} ${inY + inH - r} `
-    p += `L ${inX + inW} ${inY + r} `
-    p += `C ${inX + inW} ${inY + r - k}, ${inX + inW - r + k} ${inY}, ${inX + inW - r} ${inY} `
-    p += `L ${inX + r} ${inY} `
-    p += `C ${inX + r - k} ${inY}, ${inX} ${inY + r - k}, ${inX} ${inY + r} Z`
-    return p
-  }
 
   function convexPath(w, h, lW, cX, cW, rW) {
     if (w <= 0 || h <= 0) return ""
@@ -104,21 +81,6 @@ PanelWindow {
       fillColor: root.bgColor
       PathSvg {
         path: root.convexPath(root.width, root.tabH, root.leftW, root.centerX, root.centerW, root.rightW)
-      }
-    }
-  }
-
-  Shape {
-    anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: root.tabH; bottom: parent.bottom }
-    preferredRendererType: Shape.CurveRenderer
-    layer.enabled: false
-
-    ShapePath {
-      strokeWidth: 0
-      fillColor: root.bgColor
-      fillRule: ShapePath.OddEvenFill
-      PathSvg {
-        path: root.framePath(root.width, root.height - root.tabH, root.frameBezel, root.frameRadius)
       }
     }
   }
