@@ -88,6 +88,7 @@ Rectangle {
     if (!brightnessReadProc.running) brightnessReadProc.running = true
     if (!powerGetProc.running) powerGetProc.running = true
     if (!powerListProc.running) powerListProc.running = true
+    Weather.refresh()
   }
 
   // API key Alpha Coders dibaca dari file di luar repo (mode 600)
@@ -136,9 +137,18 @@ Rectangle {
   readonly property int volumePercent: Math.round((hub.sinkAudio?.volume ?? 0) * 100)
   readonly property bool hasBattery: UPower.displayDevice.isLaptopBattery
   readonly property int batteryPercent: Math.round((UPower.displayDevice.percentage ?? 0) * 100)
+  readonly property int toggleCount: (hub.hasWifi ? 1 : 0) + (hub.hasBluetooth ? 1 : 0)
+  readonly property var weekdayNames: ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
+  readonly property var monthNames: ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+  readonly property string clockDateText: {
+    const d = ccClock.date
+    return hub.weekdayNames[d.getDay()] + ", " + d.getDate() + " " + hub.monthNames[d.getMonth()] + " " + d.getFullYear()
+  }
   readonly property string statusText: hub.loading
     ? "Memuat wallpaper..."
     : (hub.notice !== "" ? hub.notice : (hub.results.length > 0 ? hub.results.length + " hasil" : ""))
+
+  SystemClock { id: ccClock; precision: SystemClock.Minutes }
 
   PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
 
@@ -1039,6 +1049,85 @@ Rectangle {
                   width: parent.width
                   spacing: 10
 
+                  Rectangle {
+                    width: parent.width
+                    height: 86
+                    radius: 14
+                    color: pal.card
+                    border.width: 1
+                    border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+                    Row {
+                      id: clockWeatherRow
+                      anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 14; rightMargin: 14 }
+                      spacing: 12
+
+                      Column {
+                        id: clockBox
+                        width: Math.min(150, Math.max(96, clockWeatherRow.width * 0.36))
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+
+                        Text {
+                          text: Qt.formatDateTime(ccClock.date, "HH:mm")
+                          color: pal.fg
+                          font.pixelSize: 28
+                          font.weight: Font.DemiBold
+                        }
+
+                        Text {
+                          text: hub.clockDateText
+                          color: pal.dim
+                          font.pixelSize: 10
+                        }
+                      }
+
+                      Rectangle {
+                        width: 1
+                        height: 52
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
+                      }
+
+                      Column {
+                        width: clockWeatherRow.width - clockBox.width - 1 - clockWeatherRow.spacing * 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 4
+
+                        Row {
+                          width: parent.width
+                          spacing: 6
+
+                          Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "cloud"
+                            font.family: "Material Symbols Rounded"
+                            font.pixelSize: 17
+                            color: pal.accent
+                          }
+
+                          Text {
+                            width: parent.width - 23
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Weather.text !== "" ? Weather.text : (Weather.loading ? "Memuat cuaca..." : "Cuaca tidak tersedia")
+                            color: pal.fg
+                            font.pixelSize: 11
+                            elide: Text.ElideRight
+                          }
+                        }
+
+                        Text {
+                          visible: Weather.forecast !== ""
+                          width: parent.width
+                          text: Weather.forecast
+                          color: pal.dim
+                          font.pixelSize: 10
+                          elide: Text.ElideRight
+                        }
+                      }
+                    }
+                  }
+
                   Grid {
                     id: tileGrid
                     width: parent.width
@@ -1063,11 +1152,13 @@ Rectangle {
                   }
 
                   Row {
+                    visible: hub.toggleCount > 0
                     width: parent.width
                     spacing: 10
 
                     ControlToggleCard {
-                      width: (parent.width - parent.spacing) / 2
+                      visible: hub.hasWifi
+                      width: (parent.width - parent.spacing * (hub.toggleCount - 1)) / Math.max(1, hub.toggleCount)
                       icon: "wifi"
                       title: "Wi-Fi"
                       subtitle: hub.wifiSubtitle
@@ -1078,7 +1169,8 @@ Rectangle {
                     }
 
                     ControlToggleCard {
-                      width: (parent.width - parent.spacing) / 2
+                      visible: hub.hasBluetooth
+                      width: (parent.width - parent.spacing * (hub.toggleCount - 1)) / Math.max(1, hub.toggleCount)
                       icon: "bluetooth"
                       title: "Bluetooth"
                       subtitle: hub.btSubtitle
@@ -1103,11 +1195,12 @@ Rectangle {
                   }
 
                   ControlSlider {
+                    visible: hub.brightnessAvailable
                     width: parent.width
                     leadingIcon: "brightness_6"
                     label: "Brightness"
-                    valueText: hub.brightnessAvailable ? hub.brightnessPercent + "%" : "-"
-                    value: hub.brightnessAvailable ? hub.brightnessPercent / 100 : 0
+                    valueText: hub.brightnessPercent + "%"
+                    value: hub.brightnessPercent / 100
                     enabled: hub.brightnessAvailable
                     showChevron: true
                     onSetValue: v => hub.setBrightness(v)
