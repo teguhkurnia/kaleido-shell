@@ -65,7 +65,18 @@ Singleton {
           "notify-send", "-a", "Kaleido", "Pengingat",
           String(r.title ?? "") + " — " + String(r.time ?? "")
         ])
-        Settings.removeReminder(r.id)
+        const rep = String(r.repeat ?? "none")
+        if (rep === "daily" || rep === "weekly") {
+          const stepDays = rep === "weekly" ? 7 : 1
+          const next = new Date(due)
+          while (next.getTime() <= now) next.setDate(next.getDate() + stepDays)
+          const yy = next.getFullYear()
+          const mm = String(next.getMonth() + 1).padStart(2, "0")
+          const dd = String(next.getDate()).padStart(2, "0")
+          Settings.updateReminder(r.id, { date: yy + "-" + mm + "-" + dd, fired: false })
+        } else {
+          Settings.removeReminder(r.id)
+        }
       }
     }
   }

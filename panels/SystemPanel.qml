@@ -25,6 +25,9 @@ Item {
   readonly property var audioSinks: audioSinkCandidates.filter(n => n.ready)
   readonly property var audioSources: audioSourceCandidates.filter(n => n.ready)
   readonly property bool hasAudio: audioSinks.length > 0 || audioSources.length > 0
+  readonly property var defaultSourceAudio: Pipewire.defaultAudioSource?.audio ?? null
+  readonly property string defaultSourceName: audioName(Pipewire.defaultAudioSource)
+  property var selectedProc: null
   readonly property var appStreams: (Pipewire.nodes.values ?? []).filter(n =>
     n && n.isStream && n.isSink && (n.type & PwNodeType.Audio) !== 0)
   function streamName(node) {
@@ -146,6 +149,32 @@ Item {
     powerSetProc.exec(["powerprofilesctl", "set", value])
   }
 
+  readonly property string batteryDetail: {
+    if (!panel.battery) return ""
+    const parts = []
+    const full = Number(panel.battery.energyFull ?? 0)
+    const design = Number(panel.battery.energyFullDesign ?? 0)
+    if (full > 0 && design > 0) parts.push("Kesehatan " + Math.round(100 * full / design) + "%")
+    if (panel.battery.chargeCycles !== undefined && panel.battery.chargeCycles !== null && Number(panel.battery.chargeCycles) > 0)
+      parts.push("Siklus " + panel.battery.chargeCycles)
+    if (Number(panel.battery.energyRate ?? 0) > 0)
+      parts.push((Number(panel.battery.energyRate) / 1000).toFixed(1) + " W")
+    const toEmpty = Number(panel.battery.timeToEmpty ?? 0)
+    if (toEmpty > 0) parts.push("Sisa " + panel.formatDuration(toEmpty))
+    const toFull = Number(panel.battery.timeToFull ?? 0)
+    if (toFull > 0) parts.push("Penuh " + panel.formatDuration(toFull))
+    if (panel.batteryState !== "") parts.unshift(panel.batteryState)
+    return parts.join(" • ")
+  }
+
+  function formatDuration(sec) {
+    const total = Math.max(0, Math.floor(Number(sec) || 0))
+    const h = Math.floor(total / 3600)
+    const m = Math.floor((total % 3600) / 60)
+    if (h > 0) return h + "j " + m + "m"
+    return m + "m"
+  }
+
   // Ringkasan sistem
   property string uptimeText: "-"
   property string loadText: "-"
@@ -264,26 +293,46 @@ Item {
 
   Process {
     id: psProc
-    command: ["sh", "-c", "LC_ALL=C ps -eo comm,%cpu --sort=-%cpu --no-headers 2>/dev/null | head -5"]
+    command: ["sh", "-c", "LC_ALL=C ps -eo pid,comm,%cpu --sort=-%cpu --no-headers 2>/dev/null | head -8"]
     stdout: StdioCollector {
       onStreamFinished: {
         const out = []
         for (const raw of text.split("\n")) {
           const line = raw.trim()
           if (line === "") continue
-          const sp = line.lastIndexOf(" ")
-          if (sp <= 0) continue
-          const name = line.slice(0, sp).trim()
-          const cpu = Number(line.slice(sp + 1))
-          if (!name || isNaN(cpu)) continue
-          out.push({ name: name, cpu: cpu })
+          const m = line.match(/^(\d+)\s+(.+?)\s+([\d.,]+)$/)
+          if (!m) continue
+          const cpu = Number(String(m[3]).replace(",", "."))
+          if (isNaN(cpu)) continue
+          out.push({ pid: Number(m[1]), name: m[2].trim(), cpu: cpu })
         }
         panel.topProcs = out
+        if (panel.selectedProc && !out.some(p => p.pid === panel.selectedProc.pid))
+          panel.selectedProc = null
       }
     }
     onExited: (exitCode, exitStatus) => {
       if (exitCode !== 0) panel.topProcs = []
     }
+  }
+
+  Process {
+    id: killProc
+    onExited: (exitCode, exitStatus) => {
+      panel.selectedProc = null
+      if (!psProc.running) psProc.running = true
+    }
+  }
+
+  function killProcess(proc, force) {
+    if (!proc || killProc.running) return
+    const sig = force ? "KILL" : "TERM"
+    killProc.exec(["sh", "-c", 'kill -' + sig + ' "$1" 2>/dev/null || true', "sh", String(proc.pid)])
+  }
+
+  function reniceProcess(proc) {
+    if (!proc || killProc.running) return
+    killProc.exec(["renice", "5", "-p", String(proc.pid)])
   }
 
   Process {
@@ -408,6 +457,79 @@ Item {
                 ? "Input audio aktif: " + panel.audioName(modelData)
                 : "Jadikan input audio default: " + panel.audioName(modelData)
               onClicked: panel.setSource(modelData)
+            }
+          }
+        }
+      }
+
+      SectionCard {
+        visible: panel.defaultSourceAudio !== null
+        title: "Volume input"
+
+        Row {
+          width: parent.width
+          spacing: 8
+
+          Text {
+            width: parent.width - 34
+            anchors.verticalCenter: parent.verticalCenter
+            text: panel.defaultSourceName !== "" ? panel.defaultSourceName : "Input default"
+            color: pal.fg
+            font.pixelSize: 11
+            elide: Text.ElideRight
+          }
+
+          IconChip {
+            icon: panel.defaultSourceAudio?.muted ? "mic_off" : "mic"
+            active: !!panel.defaultSourceAudio?.muted
+            tooltip: panel.defaultSourceAudio?.muted ? "Bunyikan mikrofon" : "Bisukan mikrofon"
+            buttonSize: 24
+            onClicked: {
+              if (panel.defaultSourceAudio)
+                panel.defaultSourceAudio.muted = !panel.defaultSourceAudio.muted
+            }
+          }
+        }
+
+        Item {
+          id: micSlider
+          width: parent.width
+          height: 16
+
+          Rectangle {
+            id: micTrack
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+            height: 6
+            radius: 3
+            color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
+
+            Rectangle {
+              width: parent.width * Math.max(0, Math.min(1, (panel.defaultSourceAudio?.volume ?? 0) / 1.5))
+              height: parent.height
+              radius: 3
+              color: pal.accent
+            }
+          }
+
+          Rectangle {
+            width: 12; height: 12; radius: 6
+            color: pal.accent
+            anchors.verticalCenter: parent.verticalCenter
+            x: Math.max(0, Math.min(micTrack.width - width,
+              micTrack.width * Math.max(0, Math.min(1, (panel.defaultSourceAudio?.volume ?? 0) / 1.5)) - width / 2))
+          }
+
+          MouseArea {
+            anchors.fill: parent
+            enabled: panel.defaultSourceAudio !== null
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onPressed: mouse => {
+              if (panel.defaultSourceAudio && micTrack.width > 0)
+                panel.defaultSourceAudio.volume = Math.max(0, Math.min(1.5, mouse.x / micTrack.width * 1.5))
+            }
+            onPositionChanged: mouse => {
+              if (pressed && panel.defaultSourceAudio && micTrack.width > 0)
+                panel.defaultSourceAudio.volume = Math.max(0, Math.min(1.5, mouse.x / micTrack.width * 1.5))
             }
           }
         }
@@ -681,6 +803,65 @@ Item {
       }
 
       SectionCard {
+        visible: Recorder.available
+        title: "Rekam layar"
+
+        Flow {
+          width: parent.width
+          spacing: 6
+
+          PanelChip {
+            text: "Audio"
+            icon: Recorder.audioEnabled ? "volume_up" : "volume_off"
+            active: Recorder.audioEnabled
+            tooltip: "Rekam audio: " + (Recorder.audioEnabled ? "Ya" : "Tidak")
+            onClicked: Recorder.audioEnabled = !Recorder.audioEnabled
+          }
+          PanelChip {
+            text: "Penuh"
+            icon: "videocam"
+            enabled: !Recorder.recording
+            tooltip: "Rekam layar penuh"
+            onClicked: Recorder.startFull()
+          }
+          PanelChip {
+            visible: Recorder.slurpAvailable
+            text: "Area"
+            icon: "crop_free"
+            enabled: !Recorder.recording
+            tooltip: "Rekam area layar"
+            onClicked: Recorder.startRegion()
+          }
+          PanelChip {
+            visible: Recorder.recording
+            text: Recorder.paused ? "Lanjut" : "Jeda"
+            icon: Recorder.paused ? "play_arrow" : "pause"
+            active: Recorder.paused
+            tooltip: Recorder.paused ? "Lanjutkan rekaman" : "Jeda rekaman"
+            onClicked: Recorder.togglePause()
+          }
+          PanelChip {
+            visible: Recorder.recording
+            text: "Berhenti"
+            icon: "stop_circle"
+            active: true
+            tooltip: "Hentikan rekaman"
+            onClicked: Recorder.stop()
+          }
+        }
+
+        Text {
+          visible: Recorder.recording
+          width: parent.width
+          text: (Recorder.paused ? "Dijeda" : "Merekam") + " • " + Recorder.formatElapsed(Recorder.elapsed)
+            + (Recorder.currentFile !== "" ? " • " + Recorder.currentFile : "")
+          color: pal.dim
+          font.pixelSize: 10
+          elide: Text.ElideMiddle
+        }
+      }
+
+      SectionCard {
         title: "Ringkasan"
 
         Text {
@@ -699,6 +880,14 @@ Item {
           label: "Baterai"
           value: panel.battery?.percentage ?? 0
         }
+        Text {
+          visible: panel.hasBattery && panel.batteryDetail !== ""
+          width: parent.width
+          text: panel.batteryDetail
+          color: pal.dim
+          font.pixelSize: 10
+          wrapMode: Text.WordWrap
+        }
       }
 
       SectionCard {
@@ -707,11 +896,197 @@ Item {
 
         Repeater {
           model: panel.topProcs
-          MeterBar {
+
+          Item {
             required property var modelData
-            label: modelData.name
-            labelWidth: 82
-            value: Math.max(0, Math.min(1, modelData.cpu / 100))
+            width: parent.width
+            height: 28
+
+            Rectangle {
+              anchors.fill: parent
+              radius: 8
+              color: panel.selectedProc && panel.selectedProc.pid === modelData.pid
+                ? Qt.rgba(pal.accent.r, pal.accent.g, pal.accent.b, 0.18)
+                : "transparent"
+            }
+
+            MeterBar {
+              anchors.fill: parent
+              label: modelData.name + " (" + modelData.pid + ")"
+              labelWidth: 124
+              value: Math.max(0, Math.min(1, modelData.cpu / 100))
+            }
+
+            MouseArea {
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: {
+                if (panel.selectedProc && panel.selectedProc.pid === modelData.pid)
+                  panel.selectedProc = null
+                else
+                  panel.selectedProc = modelData
+              }
+            }
+          }
+        }
+
+        Rectangle {
+          visible: panel.selectedProc !== null
+          width: parent.width
+          height: processConfirm.implicitHeight + 16
+          radius: 10
+          color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.45)
+          border.width: 1
+          border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
+
+          Column {
+            id: processConfirm
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+            spacing: 6
+
+            Text {
+              width: parent.width
+              text: panel.selectedProc
+                ? panel.selectedProc.name + " (PID " + panel.selectedProc.pid + ") • CPU " + panel.selectedProc.cpu + "%"
+                : ""
+              color: pal.fg
+              font.pixelSize: 10
+              elide: Text.ElideRight
+            }
+
+            Row {
+              spacing: 6
+              PanelChip {
+                text: "Terminasi"
+                icon: "cancel"
+                onClicked: panel.killProcess(panel.selectedProc, false)
+              }
+              PanelChip {
+                text: "Paksa"
+                icon: "dangerous"
+                onClicked: panel.killProcess(panel.selectedProc, true)
+              }
+              PanelChip {
+                text: "Renice +5"
+                icon: "speed"
+                tooltip: "Naikkan nice value (prioritas lebih rendah)"
+                onClicked: panel.reniceProcess(panel.selectedProc)
+              }
+              PanelChip {
+                text: "Batal"
+                onClicked: panel.selectedProc = null
+              }
+            }
+          }
+        }
+      }
+
+      SectionCard {
+        title: "Pengaturan"
+
+        Column {
+          width: parent.width
+          spacing: 4
+
+          Text { text: "Idle (menit)"; color: pal.dim; font.pixelSize: 10 }
+
+          StepperRow {
+            label: "Redup"
+            suffix: "m"
+            minimum: 1; maximum: 60; step: 1
+            value: Settings.idleDimMinutes
+            onChanged: v => Settings.setIdleMinutes(v, Settings.idleLockMinutes, Settings.idleSleepMinutes)
+          }
+          StepperRow {
+            label: "Kunci"
+            suffix: "m"
+            minimum: 1; maximum: 120; step: 1
+            value: Settings.idleLockMinutes
+            onChanged: v => Settings.setIdleMinutes(Settings.idleDimMinutes, v, Settings.idleSleepMinutes)
+          }
+          StepperRow {
+            label: "Tidur"
+            suffix: "m"
+            minimum: 1; maximum: 240; step: 1
+            value: Settings.idleSleepMinutes
+            onChanged: v => Settings.setIdleMinutes(Settings.idleDimMinutes, Settings.idleLockMinutes, v)
+          }
+
+          Text { text: "Jadwal tema"; color: pal.dim; font.pixelSize: 10 }
+
+          StepperRow {
+            label: "Terang mulai"
+            suffix: ":00"
+            minimum: 0; maximum: 23; step: 1
+            value: Settings.themeLightStart
+            onChanged: v => Settings.setThemeHours(v, Settings.themeDarkStart)
+          }
+          StepperRow {
+            label: "Gelap mulai"
+            suffix: ":00"
+            minimum: 0; maximum: 23; step: 1
+            value: Settings.themeDarkStart
+            onChanged: v => Settings.setThemeHours(Settings.themeLightStart, v)
+          }
+
+          Text { text: "DND otomatis"; color: pal.dim; font.pixelSize: 10 }
+
+          StepperRow {
+            label: "Mulai"
+            suffix: ":00"
+            minimum: 0; maximum: 23; step: 1
+            value: Settings.dndStartHour
+            onChanged: v => Settings.setDndHours(v, Settings.dndEndHour)
+          }
+          StepperRow {
+            label: "Selesai"
+            suffix: ":00"
+            minimum: 0; maximum: 23; step: 1
+            value: Settings.dndEndHour
+            onChanged: v => Settings.setDndHours(Settings.dndStartHour, v)
+          }
+
+          Text { text: "Night light"; color: pal.dim; font.pixelSize: 10 }
+
+          StepperRow {
+            label: "Suhu"
+            suffix: "K"
+            minimum: 2500; maximum: 6500; step: 250
+            value: Settings.nightLightTemperature
+            onChanged: v => Settings.setNightLight(undefined, undefined, v)
+          }
+          StepperRow {
+            label: "Mulai"
+            suffix: ":00"
+            minimum: 0; maximum: 23; step: 1
+            value: Settings.nightLightStart
+            onChanged: v => Settings.setNightLight(undefined, undefined, undefined, v, Settings.nightLightEnd)
+          }
+          StepperRow {
+            label: "Selesai"
+            suffix: ":00"
+            minimum: 0; maximum: 23; step: 1
+            value: Settings.nightLightEnd
+            onChanged: v => Settings.setNightLight(undefined, undefined, undefined, Settings.nightLightStart, v)
+          }
+
+          Row {
+            width: parent.width
+            spacing: 6
+
+            PanelChip {
+              text: "Backup pengaturan"
+              icon: "save"
+              tooltip: "Simpan cadangan ke settings.json.bak"
+              onClicked: Settings.backupState()
+            }
+            PanelChip {
+              text: "Pulihkan"
+              icon: "restore"
+              tooltip: "Pulihkan pengaturan dari settings.json.bak"
+              onClicked: Settings.restoreState()
+            }
           }
         }
       }

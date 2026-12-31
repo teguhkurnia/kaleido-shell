@@ -42,6 +42,8 @@ Singleton {
   property var colorHistory: []
   property var reminders: []
   property real timerEnd: 0
+  property string importIcsPath: ""
+  property string icsMessage: ""
 
   Component.onCompleted: loadProc.running = true
 
@@ -65,6 +67,32 @@ Singleton {
           "sh", settings.path, payload
         ])
       }
+    }
+  }
+
+  Process {
+    id: backupProc
+    onExited: (exitCode, exitStatus) => {}
+  }
+
+  Process {
+    id: restoreProc
+    command: ["sh", "-c", 'cat "$1" 2>/dev/null || true', "sh", settings.path + ".bak"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const t = String(text ?? "").trim()
+        if (t === "") return
+        settings.loadState(t)
+        settings.saveState()
+      }
+    }
+  }
+
+  Process {
+    id: icsProc
+    command: ["sh", "-c", 'cat "$1" 2>/dev/null || true', "sh", settings.importIcsPath]
+    stdout: StdioCollector {
+      onStreamFinished: settings.parseICS(text)
     }
   }
 
@@ -182,9 +210,41 @@ Singleton {
     settings.saveState()
   }
 
+  function setThemeHours(lightStart, darkStart) {
+    if (lightStart !== undefined) settings.themeLightStart = Math.max(0, Math.min(23, Number(lightStart)))
+    if (darkStart !== undefined) settings.themeDarkStart = Math.max(0, Math.min(23, Number(darkStart)))
+    settings.saveState()
+  }
+
   function setDndSchedule(enabled) {
     settings.dndSchedule = !!enabled
     settings.saveState()
+  }
+
+  function setDndHours(startHour, endHour) {
+    if (startHour !== undefined) settings.dndStartHour = Math.max(0, Math.min(23, Number(startHour)))
+    if (endHour !== undefined) settings.dndEndHour = Math.max(0, Math.min(23, Number(endHour)))
+    settings.saveState()
+  }
+
+  function setIdleMinutes(dimMinutes, lockMinutes, sleepMinutes) {
+    if (dimMinutes !== undefined) settings.idleDimMinutes = Math.max(1, Math.min(240, Number(dimMinutes)))
+    if (lockMinutes !== undefined) settings.idleLockMinutes = Math.max(1, Math.min(480, Number(lockMinutes)))
+    if (sleepMinutes !== undefined) settings.idleSleepMinutes = Math.max(1, Math.min(720, Number(sleepMinutes)))
+    settings.saveState()
+  }
+
+  function backupState() {
+    const payload = JSON.stringify(settings.snapshot(), null, 2)
+    backupProc.exec([
+      "sh", "-c",
+      'mkdir -p "$(dirname "$1")" && printf "%s" "$2" > "$1"',
+      "sh", settings.path + ".bak", payload
+    ])
+  }
+
+  function restoreState() {
+    if (!restoreProc.running) restoreProc.running = true
   }
 
   function setSlideshow(enabled, minutes) {
@@ -238,10 +298,12 @@ Singleton {
     settings.saveState()
   }
 
-  function setNightLight(enabled, schedule, temperature) {
+  function setNightLight(enabled, schedule, temperature, startHour, endHour) {
     if (enabled !== undefined) settings.nightLightEnabled = !!enabled
     if (schedule !== undefined) settings.nightLightSchedule = !!schedule
     if (temperature !== undefined) settings.nightLightTemperature = Number(temperature)
+    if (startHour !== undefined) settings.nightLightStart = Math.max(0, Math.min(23, Number(startHour)))
+    if (endHour !== undefined) settings.nightLightEnd = Math.max(0, Math.min(23, Number(endHour)))
     settings.saveState()
   }
 
@@ -254,20 +316,76 @@ Singleton {
     settings.saveState()
   }
 
-  function addReminder(dateStr, timeStr, title) {
+  function addReminder(dateStr, timeStr, title, repeat) {
     const t = String(title ?? "").trim()
     if (t === "" || !/^\d{2}:\d{2}$/.test(String(timeStr ?? ""))) return false
     const id = "r:" + Date.now() + ":" + Math.random().toString(16).slice(2, 6)
     const list = (settings.reminders ?? []).slice()
-    list.push({ id: id, date: String(dateStr ?? ""), time: String(timeStr), title: t, fired: false })
+    list.push({
+      id: id,
+      date: String(dateStr ?? ""),
+      time: String(timeStr),
+      title: t,
+      fired: false,
+      repeat: String(repeat ?? "none")
+    })
     settings.reminders = list
     settings.saveState()
     return true
   }
 
+  function updateReminder(id, patch) {
+    const next = (settings.reminders ?? []).map(r => r && r.id === id ? Object.assign({}, r, patch ?? {}) : r)
+    settings.reminders = next
+    settings.saveState()
+  }
+
   function removeReminder(id) {
     settings.reminders = (settings.reminders ?? []).filter(r => r.id !== id)
     settings.saveState()
+  }
+
+  function importICS(path) {
+    const p = String(path ?? "").trim()
+    if (p === "") return
+    settings.importIcsPath = p
+    if (!icsProc.running) icsProc.running = true
+  }
+
+  function parseICS(txt) {
+    const blocks = String(txt ?? "").split("BEGIN:VEVENT").slice(1)
+    const list = (settings.reminders ?? []).slice()
+    let added = 0
+    for (const block of blocks) {
+      const body = block.split("END:VEVENT")[0]
+      const lines = body.split(/\r?\n/).map(l => l.trim())
+      let summary = ""
+      let dt = ""
+      let repeat = "none"
+      for (const line of lines) {
+        if (line.startsWith("SUMMARY:")) {
+          summary = line.slice(8).replace(/\\,/g, ",").replace(/\\n/g, " ").trim()
+        } else if (line.startsWith("DTSTART")) {
+          dt = line.includes(":") ? line.slice(line.indexOf(":") + 1) : ""
+        } else if (line.startsWith("RRULE:")) {
+          if (/FREQ=DAILY/i.test(line)) repeat = "daily"
+          else if (/FREQ=WEEKLY/i.test(line)) repeat = "weekly"
+        }
+      }
+      const m = String(dt).match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/)
+      if (!m || summary === "") continue
+      const date = m[1] + "-" + m[2] + "-" + m[3]
+      const time = (m[4] ?? "09") + ":" + (m[5] ?? "00")
+      if (list.some(r => r && r.date === date && r.time === time && r.title === summary)) continue
+      const id = "r:" + Date.now() + ":" + Math.random().toString(16).slice(2, 6)
+      list.push({ id: id, date: date, time: time, title: summary, fired: false, repeat: repeat })
+      added++
+    }
+    if (added > 0) {
+      settings.reminders = list
+      settings.saveState()
+    }
+    settings.icsMessage = added > 0 ? ("Impor " + added + " pengingat") : "Tidak ada VEVENT yang bisa diimpor"
   }
 
   function clearReminders() {

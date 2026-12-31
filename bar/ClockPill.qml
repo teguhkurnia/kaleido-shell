@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 import "../services"
@@ -20,6 +21,7 @@ Item {
   readonly property real cellW: 328 / 7
   property string selectedDate: ""
   property string remError: ""
+  property string remRepeat: "none"
   readonly property var sortedReminders: (Settings.reminders ?? []).slice().sort((a, b) =>
     String((a.date ?? "") + " " + (a.time ?? "")).localeCompare(String((b.date ?? "") + " " + (b.time ?? ""))))
 
@@ -27,6 +29,28 @@ Item {
   height: clockPill.height
 
   SystemClock { id: clock; precision: SystemClock.Minutes }
+
+  Process {
+    id: icsPickProc
+    command: [
+      "sh", "-c",
+      'zenity --file-selection --title="Pilih file ICS" --filename="$HOME/" 2>/dev/null || ' +
+      'yad --file --title="Pilih file ICS" 2>/dev/null'
+    ]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const p = text.trim()
+        if (p !== "") Settings.importICS(p)
+      }
+    }
+  }
+
+  Connections {
+    target: Settings
+    function onIcsMessageChanged() {
+      if (Settings.icsMessage !== "") root.remError = Settings.icsMessage
+    }
+  }
 
   Pill {
     id: clockPill
@@ -84,7 +108,7 @@ Item {
       return
     }
     const date = root.selectedDate !== "" ? root.selectedDate : root.isoDate(clock.date)
-    if (Settings.addReminder(date, time, title)) {
+    if (Settings.addReminder(date, time, title, root.remRepeat)) {
       remTimeInput.text = ""
       remTitleInput.text = ""
       root.remError = ""
@@ -93,12 +117,19 @@ Item {
     }
   }
 
+  function pickICS() {
+    if (icsPickProc.running) return
+    root.remError = ""
+    icsPickProc.running = true
+  }
+
   function openCalendar() {
     const now = clock.date
     root.viewYear = now.getFullYear()
     root.viewMonth = now.getMonth()
     root.selectedDate = root.isoDate(now)
     root.remError = ""
+    root.remRepeat = "none"
     root.open = true
     Weather.refresh()
     remTimeInput.text = ""
@@ -250,6 +281,29 @@ Item {
               width: parent.width - 22
               anchors.verticalCenter: parent.verticalCenter
               text: Weather.text
+              color: pal.dim
+              font.pixelSize: 10
+              elide: Text.ElideRight
+            }
+          }
+
+          Row {
+            visible: Weather.forecast !== ""
+            width: parent.width
+            spacing: 6
+
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              text: "calendar_month"
+              font.family: "Material Symbols Rounded"
+              font.pixelSize: 15
+              color: pal.accent
+            }
+
+            Text {
+              width: parent.width - 22
+              anchors.verticalCenter: parent.verticalCenter
+              text: Weather.forecast
               color: pal.dim
               font.pixelSize: 10
               elide: Text.ElideRight
@@ -434,6 +488,39 @@ Item {
             }
           }
 
+          Row {
+            width: parent.width
+            spacing: 6
+
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              text: "Ulangi"
+              color: pal.dim
+              font.pixelSize: 10
+            }
+            PanelChip {
+              text: "Sekali"
+              active: root.remRepeat === "none"
+              onClicked: root.remRepeat = "none"
+            }
+            PanelChip {
+              text: "Harian"
+              active: root.remRepeat === "daily"
+              onClicked: root.remRepeat = "daily"
+            }
+            PanelChip {
+              text: "Mingguan"
+              active: root.remRepeat === "weekly"
+              onClicked: root.remRepeat = "weekly"
+            }
+            IconChip {
+              icon: "upload_file"
+              buttonSize: 24
+              tooltip: "Impor pengingat dari file .ics"
+              onClicked: root.pickICS()
+            }
+          }
+
           Text {
             visible: root.remError !== ""
             text: root.remError
@@ -458,6 +545,7 @@ Item {
                   anchors.verticalCenter: parent.verticalCenter
                   width: 84
                   text: String(modelData.date ?? "").slice(5).replace("-", "/") + " " + String(modelData.time ?? "")
+                    + (modelData.repeat === "daily" ? " ↻" : (modelData.repeat === "weekly" ? " ↻7" : ""))
                   color: pal.accent
                   font.pixelSize: 10
                 }

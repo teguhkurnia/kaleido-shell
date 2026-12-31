@@ -324,6 +324,21 @@ Singleton {
     notifier.saveState()
   }
 
+  function clearApp(app) {
+    const name = String(app ?? "")
+    if (name === "") return
+    const nextKeys = Object.assign({}, notifier.liveKeys ?? {})
+    for (const n of notifier.tracked.slice()) {
+      if (String(n?.appName ?? "") !== name) continue
+      notifier.removePopup(n)
+      delete nextKeys[String(n.id)]
+      n.dismiss()
+    }
+    notifier.liveKeys = nextKeys
+    notifier.savedHistory = (notifier.savedHistory ?? []).filter(r => String(r?.appName ?? "") !== name)
+    notifier.saveState()
+  }
+
   function setDnd(enabled) {
     notifier.dnd = !!enabled
     if (notifier.dnd) notifier.popups = []

@@ -21,6 +21,7 @@ ShellRoot {
       DesktopClock { screen: scope.modelData; pal: screenPalette }
       VolumeOsd { screen: scope.modelData; pal: screenPalette }
       BrightnessOsd { screen: scope.modelData; pal: screenPalette }
+      KeyboardOsd { screen: scope.modelData; pal: screenPalette }
       DimOverlay { screen: scope.modelData }
       NotificationPopups { screen: scope.modelData; pal: screenPalette }
       Launcher { screen: scope.modelData; pal: screenPalette }

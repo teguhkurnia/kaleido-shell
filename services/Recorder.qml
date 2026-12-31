@@ -11,6 +11,8 @@ Singleton {
   property bool available: false
   property bool slurpAvailable: false
   property bool recording: false
+  property bool paused: false
+  property bool audioEnabled: false
   property double startedAt: 0
   property int elapsed: 0
   property string currentFile: ""
@@ -51,10 +53,12 @@ Singleton {
     const file = recorder.home + "/Videos/kaleido-rec-" + stamp + ".mp4"
     recorder.error = ""
     recorder.stopping = false
+    recorder.paused = false
     recorder.currentFile = file
+    const audio = recorder.audioEnabled ? " --audio" : ""
     const args = geometry !== ""
-      ? ["sh", "-c", 'mkdir -p "$HOME/Videos" && exec wf-recorder -g "$1" -f "$2"', "sh", geometry, file]
-      : ["sh", "-c", 'mkdir -p "$HOME/Videos" && exec wf-recorder -f "$1"', "sh", file]
+      ? ["sh", "-c", 'mkdir -p "$HOME/Videos" && exec wf-recorder -g "$1"' + audio + ' -f "$2"', "sh", geometry, file]
+      : ["sh", "-c", 'mkdir -p "$HOME/Videos" && exec wf-recorder' + audio + ' -f "$1"', "sh", file]
     const ok = recProc.exec(args)
     if (!ok) {
       recorder.error = "Gagal memulai wf-recorder"
@@ -67,9 +71,27 @@ Singleton {
     recTimer.restart()
   }
 
+  function pause() {
+    if (!recorder.recording || recorder.paused) return
+    recorder.paused = true
+    pauseProc.exec(["pkill", "-STOP", "-x", "wf-recorder"])
+  }
+
+  function resume() {
+    if (!recorder.recording || !recorder.paused) return
+    recorder.paused = false
+    pauseProc.exec(["pkill", "-CONT", "-x", "wf-recorder"])
+  }
+
+  function togglePause() {
+    if (recorder.paused) recorder.resume()
+    else recorder.pause()
+  }
+
   function stop() {
     if (!recorder.recording) return
     recorder.stopping = true
+    recorder.paused = false
     if (!stopProc.running) stopProc.running = true
   }
 
@@ -115,6 +137,7 @@ Singleton {
     id: recProc
     onExited: (exitCode, exitStatus) => {
       recorder.recording = false
+      recorder.paused = false
       recorder.elapsed = 0
       if (exitCode !== 0 && !recorder.stopping)
         recorder.error = "wf-recorder berhenti dengan error"
@@ -126,6 +149,11 @@ Singleton {
   Process {
     id: stopProc
     command: ["pkill", "-INT", "-x", "wf-recorder"]
+  }
+
+  Process {
+    id: pauseProc
+    onExited: (exitCode, exitStatus) => {}
   }
 
   Timer {

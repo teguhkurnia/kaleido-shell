@@ -8,9 +8,12 @@ Singleton {
   id: local
 
   readonly property string favPath: (Quickshell.env("HOME") ?? "") + "/.local/state/quickshell/wallpaper-favorites.json"
+  readonly property string home: Quickshell.env("HOME") ?? ""
   property var items: []
   property bool loading: false
   property var favorites: []
+  property var onlinePool: []
+  property string pendingOnlineTarget: ""
   readonly property bool slideshowEnabled: Settings.slideshowEnabled
   readonly property int slideshowMinutes: Settings.slideshowMinutes
   property string currentPath: ""
@@ -63,18 +66,39 @@ Singleton {
     return true
   }
 
+  function setOnlinePool(list) {
+    local.onlinePool = (list ?? []).filter(it => it && it.path && it.source && it.source !== "local")
+  }
+
+  function applyOnline(item) {
+    if (!item || !item.path) return
+    const ext = String(item.path).split(".").pop().toLowerCase() || "jpg"
+    const prefix = item.source === "wallhaven" ? "wallhaven" : "alphacoders"
+    const base = prefix + "-" + String(item.id) + "." + ext
+    local.pendingOnlineTarget = local.home + "/.local/share/wallpapers/online/" + base
+    applyOnlineProc.exec([
+      "sh", "-c",
+      'dir="$HOME/.local/share/wallpapers/online"; mkdir -p "$dir" && ' +
+      'curl -fsSL --max-time 90 -o "$dir/$1" "$2" && ' +
+      'exec awww img "$dir/$1" --transition-type grow --transition-duration 0.5 --transition-fps 60',
+      "sh", base, item.path
+    ])
+  }
+
   function nextSlide() {
-    if (local.items.length === 0) {
+    const poolAll = (local.items ?? []).concat(local.onlinePool ?? [])
+    if (poolAll.length === 0) {
       local.pendingSlideAfterScan = true
       local.scan()
       return
     }
-    const pool = local.items.length > 1
-      ? local.items.filter(it => it.path !== local.currentPath)
-      : local.items
+    const pool = poolAll.length > 1
+      ? poolAll.filter(it => it.path !== local.currentPath)
+      : poolAll
     if (pool.length === 0) return
     const pick = pool[Math.floor(Math.random() * pool.length)]
-    local.applyLocal(pick.path)
+    if (pick.source && pick.source !== "local") local.applyOnline(pick)
+    else local.applyLocal(pick.path)
   }
 
   Process {
@@ -154,6 +178,18 @@ Singleton {
         if (local.pendingSlide !== "") {
           local.currentPath = local.pendingSlide
           local.pendingSlide = ""
+        }
+      }
+    }
+  }
+
+  Process {
+    id: applyOnlineProc
+    stdout: StdioCollector {
+      onStreamFinished: {
+        if (local.pendingOnlineTarget !== "") {
+          local.currentPath = local.pendingOnlineTarget
+          local.pendingOnlineTarget = ""
         }
       }
     }

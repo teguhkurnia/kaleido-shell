@@ -7,6 +7,7 @@ import QtQuick
 Singleton {
   id: weather
   property string text: ""
+  property string forecast: ""
   property bool loading: false
   property double updatedAt: 0
 
@@ -23,14 +24,37 @@ Singleton {
     id: fetchProc
     command: [
       "curl", "-fsSL", "--max-time", "8",
-      "https://wttr.in/?format=%l:+%C+%t+(%f)&lang=id"
+      "https://wttr.in/?format=j1&lang=id"
     ]
     stdout: StdioCollector {
       onStreamFinished: {
-        const t = text.trim()
-        if (t !== "") {
-          weather.text = t
+        const raw = text.trim()
+        if (raw === "") return
+        try {
+          const d = JSON.parse(raw)
+          const cur = d.current_condition?.[0] ?? {}
+          const area = d.nearest_area?.[0]
+          const loc = area?.areaName?.[0]?.value ?? ""
+          const cond = cur.weatherDesc?.[0]?.value ?? ""
+          const temp = cur.temp_C ?? "?"
+          const feels = cur.FeelsLikeC ?? "?"
+          if (cond !== "") {
+            weather.text = (loc !== "" ? loc + ": " : "") + cond + " " + temp + "°C (terasa " + feels + "°C)"
+          }
+          const days = Array.isArray(d.weather) ? d.weather.slice(0, 3) : []
+          const names = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
+          const parts = []
+          for (const day of days) {
+            if (!day) continue
+            const date = new Date(String(day.date ?? "") + "T12:00:00")
+            const label = isNaN(date.getTime()) ? String(day.date ?? "") : names[date.getDay()]
+            parts.push(label + " " + String(day.mintempC ?? "?") + "/" + String(day.maxtempC ?? "?") + "°")
+          }
+          weather.forecast = parts.join(" • ")
           weather.updatedAt = Date.now()
+        } catch (e) {
+          const line = raw.split("\n")[0]?.trim() ?? ""
+          if (line !== "" && !line.startsWith("{")) weather.text = line
         }
       }
     }

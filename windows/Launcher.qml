@@ -22,6 +22,11 @@ PanelWindow {
   property string calcFor: ""
   property bool calcRunning: false
   property bool calcPending: false
+  property var recentApps: []
+  property var fileResults: []
+  property bool fileLoading: false
+  property string fileTerm: ""
+  readonly property string recentPath: (Quickshell.env("HOME") ?? "") + "/.local/state/quickshell/launcher-recents.json"
 
   readonly property var apps: DesktopEntries.applications.values ?? []
   readonly property var toplevels: ToplevelManager.toplevels.values ?? []
@@ -33,6 +38,54 @@ PanelWindow {
     if (t.startsWith("=")) return t.slice(1).trim()
     if (/^[0-9+\-*/().,%^!\s]+$/.test(t) && /[0-9]/.test(t) && /[+\-*/^%!()]/.test(t)) return t
     return ""
+  }
+
+  function isFileQuery(q) {
+    const t = String(q ?? "").trim()
+    return t.startsWith("/") || t.startsWith("file:")
+  }
+
+  function requestFileSearch() {
+    if (!launcher.isFileQuery(launcher.query)) {
+      fileTimer.stop()
+      launcher.fileResults = []
+      launcher.fileTerm = ""
+      launcher.fileLoading = false
+      return
+    }
+    fileTimer.restart()
+  }
+
+  function runFileSearch() {
+    const raw = String(launcher.query ?? "").trim()
+    const term = raw.startsWith("file:") ? raw.slice(5).trim() : raw
+    if (term === "") {
+      launcher.fileResults = []
+      launcher.fileLoading = false
+      return
+    }
+    launcher.fileTerm = term
+    launcher.fileLoading = true
+    fileProc.exec([
+      "sh", "-c",
+      'term="$1"; find "$HOME" -maxdepth 4 -iname "*$term*" ' +
+      '-not -path "*/.git/*" -not -path "*/node_modules/*" -not -path "*/.cache/*" ' +
+      '-not -path "*/.local/share/Trash/*" -print 2>/dev/null | head -20',
+      "sh", term
+    ])
+  }
+
+  function recordRecent(id) {
+    const key = String(id ?? "")
+    if (key === "") return
+    const list = (launcher.recentApps ?? []).filter(x => x !== key)
+    list.unshift(key)
+    launcher.recentApps = list.slice(0, 8)
+    recentsSaveProc.exec([
+      "sh", "-c",
+      'mkdir -p "$(dirname "$1")" && printf "%s" "$2" > "$1"',
+      "sh", launcher.recentPath, JSON.stringify(launcher.recentApps)
+    ])
   }
 
   function requestCalc() {
@@ -98,6 +151,11 @@ PanelWindow {
       return scored
     }
     if (launcher.mode === "apps") {
+      if (launcher.isFileQuery(launcher.query)) {
+        if (launcher.fileLoading && (launcher.fileResults ?? []).length === 0)
+          return [{ type: "info", id: "file-loading", name: "Mencari file...", comment: launcher.fileTerm, icon: "search" }]
+        return launcher.fileResults ?? []
+      }
       const expr = launcher.calcInputFor(launcher.query)
       if (expr !== "" && expr === launcher.calcExpr) {
         if (launcher.calcRunning || launcher.calcPending)
@@ -149,10 +207,24 @@ PanelWindow {
         else if (name.indexOf(tokens[0]) === 0) rank = 1
         else if (name.indexOf(tokens[0]) !== -1) rank = 1
       }
+      const recentIdx = (launcher.recentApps ?? []).indexOf(String(entry.id ?? ""))
+      if (tokens.length === 0 && recentIdx !== -1) rank = -100 + recentIdx
+      else if (recentIdx !== -1) rank -= 0.5
       scored.push({ entry: entry, rank: rank, name: name })
     }
     scored.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name))
-    return scored.map(s => s.entry)
+    const mapped = scored.map(s => s.entry)
+    if (mapped.length === 0 && q !== "" && launcher.calcInputFor(launcher.query) === "") {
+      return [{
+        type: "web",
+        id: "web:" + q,
+        name: "Cari di web: " + launcher.query,
+        comment: "Buka pencarian web",
+        icon: "search",
+        url: "https://www.google.com/search?q=" + encodeURIComponent(launcher.query)
+      }]
+    }
+    return mapped
   }
 
   function openApps() {
@@ -219,7 +291,32 @@ PanelWindow {
     else if (launcher.mode === "emoji") launcher.copyEmoji(item)
     else if (launcher.mode === "windows") launcher.focusWindow(item)
     else if (item.type === "calc") launcher.copyCalc(item)
+    else if (item.type === "file") launcher.runFile(item)
+    else if (item.type === "web") launcher.openWeb(item)
+    else if (item.type === "info") return
     else launcher.runEntry(item)
+  }
+
+  function runFile(item) {
+    launcher.close()
+    if (item?.path) Quickshell.execDetached(["xdg-open", String(item.path)])
+  }
+
+  function openWeb(item) {
+    launcher.close()
+    if (item?.url) Quickshell.execDetached(["xdg-open", String(item.url)])
+  }
+
+  function deleteSelectedClip() {
+    if (launcher.mode !== "clipboard") return
+    const items = launcher.results
+    const item = items[Math.min(launcher.selected, Math.max(0, items.length - 1))]
+    if (!item) return
+    clipDeleteProc.exec([
+      "sh", "-c",
+      "cliphist list | awk -v id=\"$1\" -F \"\\t\" '$1 == id' | cliphist delete",
+      "sh", String(item.id)
+    ])
   }
 
   function focusWindow(item) {
@@ -234,6 +331,7 @@ PanelWindow {
 
   function runEntry(entry) {
     launcher.close()
+    launcher.recordRecent(entry?.id)
     entry.execute()
   }
 
@@ -309,9 +407,11 @@ PanelWindow {
           if (line === "") continue
           const tab = line.indexOf("\t")
           if (tab <= 0) continue
+          const preview = line.slice(tab + 1).replace(/\s+/g, " ").trim()
           out.push({
             id: line.slice(0, tab),
-            preview: line.slice(tab + 1).replace(/\s+/g, " ").trim()
+            preview: preview,
+            isImage: /^\[\[ binary data .*\b(png|jpe?g|webp)\b/.test(preview)
           })
         }
         launcher.clipItems = out
@@ -321,6 +421,68 @@ PanelWindow {
     onExited: (exitCode, exitStatus) => {
       if (launcher.clipLoading) launcher.clipLoading = false
     }
+  }
+
+  Process {
+    id: clipDeleteProc
+    onExited: (exitCode, exitStatus) => {
+      if (launcher.mode === "clipboard" && !clipProc.running) clipProc.running = true
+      launcher.selected = Math.max(0, Math.min(launcher.selected, Math.max(0, launcher.results.length - 1)))
+    }
+  }
+
+  Process {
+    id: fileProc
+    onExited: (exitCode, exitStatus) => {
+      launcher.fileLoading = false
+    }
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const out = []
+        for (const raw of text.split("\n")) {
+          const p = raw.trim()
+          if (p === "") continue
+          const file = p.split("/").pop()
+          out.push({
+            type: "file",
+            id: "file:" + p,
+            name: file,
+            comment: p,
+            path: p,
+            icon: "text-x-generic"
+          })
+        }
+        launcher.fileResults = out
+        launcher.fileLoading = false
+      }
+    }
+  }
+
+  Process {
+    id: recentsLoadProc
+    command: ["sh", "-c", 'cat "$1" 2>/dev/null || true', "sh", launcher.recentPath]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          const data = JSON.parse(text)
+          if (Array.isArray(data)) launcher.recentApps = data.map(String).slice(0, 8)
+        } catch (e) {}
+      }
+    }
+  }
+
+  Process {
+    id: recentsSaveProc
+    onExited: (exitCode, exitStatus) => {}
+  }
+
+  Component.onCompleted: recentsLoadProc.running = true
+
+  Timer {
+    id: fileTimer
+    interval: 260
+    repeat: false
+    onTriggered: launcher.runFileSearch()
   }
 
   // Data emoji: utamakan gemoji (oh-my-zsh), fallback CSV rofimoji
@@ -443,11 +605,15 @@ PanelWindow {
             onTextChanged: {
               launcher.query = queryInput.text
               launcher.selected = 0
-              if (launcher.mode === "apps") launcher.requestCalc()
+              if (launcher.mode === "apps") {
+                launcher.requestCalc()
+                launcher.requestFileSearch()
+              }
             }
             onAccepted: launcher.activateSelected()
             Keys.onUpPressed: launcher.moveSelection(-1)
             Keys.onDownPressed: launcher.moveSelection(1)
+            Keys.onDeletePressed: launcher.deleteSelectedClip()
             Keys.onEscapePressed: launcher.close()
           }
 
@@ -460,7 +626,7 @@ PanelWindow {
                 ? "Cari emoji..."
                 : (launcher.mode === "windows"
                   ? "Cari jendela..."
-                  : "Cari aplikasi atau =ekspresi..."))
+                  : "Cari aplikasi, =ekspresi, /file atau file:nama..."))
             color: pal.dim
             font.pixelSize: 14
           }
@@ -517,8 +683,16 @@ PanelWindow {
               }
               Text {
                 anchors.centerIn: parent
-                visible: row.isClip
+                visible: row.isClip && !row.modelData?.isImage
                 text: "content_paste"
+                font.family: "Material Symbols Rounded"
+                font.pixelSize: 18
+                color: row.index === launcher.selected ? pal.bg : pal.accent
+              }
+              Text {
+                anchors.centerIn: parent
+                visible: row.isClip && !!row.modelData?.isImage
+                text: "image"
                 font.family: "Material Symbols Rounded"
                 font.pixelSize: 18
                 color: row.index === launcher.selected ? pal.bg : pal.accent
@@ -606,10 +780,12 @@ PanelWindow {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 16; rightMargin: 16; bottomMargin: 10 }
         height: 16
         text: launcher.mode === "apps"
-          ? "↑↓ pilih • Enter jalankan/salin • =ekspresi untuk hitung/konversi • Esc tutup"
+          ? "↑↓ pilih • Enter jalankan • =hitung • / atau file: cari file • ketik bebas cari web • Esc"
           : (launcher.mode === "windows"
             ? "↑↓ pilih • Enter fokus • Esc tutup"
-            : "↑↓ pilih • Enter salin • Esc tutup")
+            : (launcher.mode === "clipboard"
+              ? "↑↓ pilih • Enter salin • Del hapus item • Esc tutup"
+              : "↑↓ pilih • Enter salin • Esc tutup"))
         color: pal.dim
         font.pixelSize: 10
       }

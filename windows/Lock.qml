@@ -1,6 +1,8 @@
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Mpris
 import Quickshell.Services.Pam
+import Quickshell.Services.UPower
 import Quickshell.Wayland
 import QtQuick
 import "../services"
@@ -15,6 +17,13 @@ QtObject {
   property int failSignal: 0
 
   readonly property string userName: Quickshell.env("USER") ?? ""
+  readonly property var player: {
+    const list = Mpris.players?.values ?? []
+    return list.find(p => p.isPlaying) ?? list.find(p => p.trackTitle) ?? list[0] ?? null
+  }
+  readonly property bool hasBattery: !!UPower.displayDevice?.isLaptopBattery
+  readonly property int batteryPercent: Math.round((UPower.displayDevice?.percentage ?? 0) * 100)
+  readonly property int notificationCount: (Notifier.history?.length ?? 0) + (Notifier.persistedOnly?.length ?? 0)
 
   property SystemClock clock: SystemClock { id: clk; precision: SystemClock.Minutes }
 
@@ -121,6 +130,46 @@ QtObject {
           color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.72)
         }
 
+        // Status baterai & ringkasan notifikasi
+        Row {
+          anchors { right: parent.right; top: parent.top; rightMargin: 28; topMargin: 24 }
+          spacing: 14
+
+          Row {
+            visible: lock.hasBattery
+            spacing: 4
+            Text {
+              text: lock.batteryPercent <= 15 ? "battery_alert" : "battery_full"
+              font.family: "Material Symbols Rounded"
+              font.pixelSize: 18
+              color: lock.batteryPercent <= 15 ? Theme.accent : Theme.fg
+            }
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              text: lock.batteryPercent + "%"
+              color: Theme.fg
+              font.pixelSize: 12
+            }
+          }
+
+          Row {
+            visible: lock.notificationCount > 0
+            spacing: 4
+            Text {
+              text: "notifications"
+              font.family: "Material Symbols Rounded"
+              font.pixelSize: 18
+              color: Theme.fg
+            }
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              text: String(lock.notificationCount)
+              color: Theme.fg
+              font.pixelSize: 12
+            }
+          }
+        }
+
         // Jam dan tanggal
         Column {
           anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Math.round(parent.height * 0.16) }
@@ -138,6 +187,101 @@ QtObject {
             text: Qt.formatDateTime(clk.date, "dddd, dd MMMM yyyy")
             color: Theme.fg
             font.pixelSize: 16
+          }
+        }
+
+        // Kontrol media
+        Rectangle {
+          visible: lock.player !== null && String(lock.player?.trackTitle ?? "") !== ""
+          anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 72 }
+          width: Math.min(420, parent.width - 80)
+          height: 78
+          radius: 20
+          color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.86)
+          border.width: 1
+          border.color: Theme.card
+
+          Row {
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 18; rightMargin: 14 }
+            spacing: 10
+
+            Column {
+              width: parent.width - 118
+              anchors.verticalCenter: parent.verticalCenter
+              spacing: 2
+              Text {
+                width: parent.width
+                text: lock.player?.trackTitle || ""
+                color: Theme.fg
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+              }
+              Text {
+                width: parent.width
+                text: lock.player?.trackArtist || ""
+                color: Theme.dim
+                font.pixelSize: 10
+                elide: Text.ElideRight
+              }
+            }
+
+            Row {
+              spacing: 8
+              anchors.verticalCenter: parent.verticalCenter
+
+              Rectangle {
+                width: 32; height: 32; radius: 16
+                color: Theme.card
+                opacity: lock.player?.canGoPrevious ? 1 : 0.4
+                Text {
+                  anchors.centerIn: parent
+                  text: "skip_previous"
+                  font.family: "Material Symbols Rounded"
+                  font.pixelSize: 18
+                  color: Theme.accent
+                }
+                MouseArea {
+                  anchors.fill: parent
+                  enabled: lock.player?.canGoPrevious ?? false
+                  onClicked: lock.player.previous()
+                }
+              }
+
+              Rectangle {
+                width: 38; height: 38; radius: 19
+                color: Theme.accent
+                Text {
+                  anchors.centerIn: parent
+                  text: lock.player?.isPlaying ? "pause" : "play_arrow"
+                  font.family: "Material Symbols Rounded"
+                  font.pixelSize: 22
+                  color: Theme.bg
+                }
+                MouseArea {
+                  anchors.fill: parent
+                  onClicked: if (lock.player) lock.player.togglePlaying()
+                }
+              }
+
+              Rectangle {
+                width: 32; height: 32; radius: 16
+                color: Theme.card
+                opacity: lock.player?.canGoNext ? 1 : 0.4
+                Text {
+                  anchors.centerIn: parent
+                  text: "skip_next"
+                  font.family: "Material Symbols Rounded"
+                  font.pixelSize: 18
+                  color: Theme.accent
+                }
+                MouseArea {
+                  anchors.fill: parent
+                  enabled: lock.player?.canGoNext ?? false
+                  onClicked: lock.player.next()
+                }
+              }
+            }
           }
         }
 

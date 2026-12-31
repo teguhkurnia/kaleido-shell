@@ -59,6 +59,25 @@ Rectangle {
   ]
   readonly property var monitorChoices: ["all"].concat((Quickshell.screens ?? []).map(s => s.name))
   property string apiKey: ""
+  property string notifSearch: ""
+  property string notifApp: ""
+  readonly property var notifApps: {
+    const set = {}
+    for (const r of (Notifier.history ?? []).concat(Notifier.persistedOnly ?? [])) {
+      const a = String(r?.appName ?? "").trim()
+      if (a !== "") set[a] = (set[a] ?? 0) + 1
+    }
+    return Object.keys(set).sort().map(name => ({ name: name, count: set[name] }))
+  }
+  function notifMatches(r) {
+    const app = String(r?.appName ?? "")
+    if (hub.notifApp !== "" && app !== hub.notifApp) return false
+    const q = hub.notifSearch.trim().toLowerCase()
+    if (q === "") return true
+    return (app + " " + String(r?.summary ?? "") + " " + String(r?.body ?? "")).toLowerCase().indexOf(q) !== -1
+  }
+  readonly property var notifHistoryFiltered: (Notifier.history ?? []).filter(r => hub.notifMatches(r))
+  readonly property var notifPersistedFiltered: (Notifier.persistedOnly ?? []).filter(r => hub.notifMatches(r))
   property bool loading: false
   property string notice: ""
   property string applyingId: ""
@@ -176,6 +195,15 @@ Rectangle {
     }
   }
 
+  function cycleTab(delta) {
+    let idx = 0
+    for (let i = 0; i < hub.tabs.length; i++) {
+      if (hub.tabs[i].value === hub.tab) { idx = i; break }
+    }
+    const next = hub.tabs[(idx + delta + hub.tabs.length) % hub.tabs.length]
+    if (next) hub.selectTab(next.value)
+  }
+
   function setVolumeFromX(x, width) {
     if (!hub.sinkAudio || width <= 0) return
     hub.sinkAudio.volume = Math.max(0, Math.min(1, x / width))
@@ -245,6 +273,7 @@ Rectangle {
         hub.activeSource = hub.source
         hub.results = hit.results
         hub.notice = hit.notice ?? ""
+        if (hub.source !== "local") LocalWallpapers.setOnlinePool(hit.results)
         hub.loading = false
         return
       }
@@ -345,6 +374,10 @@ Rectangle {
           source: "wallhaven"
         }))
         hub.results = mapped.filter(it => hub.orientationMatches(it))
+        if (hub.sort === "top") {
+          hub.results.sort((a, b) => (LocalWallpapers.isFavorite(b.path) ? 1 : 0) - (LocalWallpapers.isFavorite(a.path) ? 1 : 0))
+        }
+        LocalWallpapers.setOnlinePool(hub.results)
         if (hub.results.length === 0) hub.notice = "Tidak ada hasil"
         hub.storeCache(hub.pendingCacheKey, hub.notice)
       } else {
@@ -375,6 +408,10 @@ Rectangle {
           source: "alphacoders"
         }))
         hub.results = mappedA.filter(it => hub.orientationMatches(it))
+        if (hub.sort === "top") {
+          hub.results.sort((a, b) => (LocalWallpapers.isFavorite(b.path) ? 1 : 0) - (LocalWallpapers.isFavorite(a.path) ? 1 : 0))
+        }
+        LocalWallpapers.setOnlinePool(hub.results)
         if (hub.results.length === 0) hub.notice = "Tidak ada hasil"
         hub.storeCache(hub.pendingCacheKey, hub.notice)
       }
@@ -433,6 +470,14 @@ Rectangle {
   function toggleAuto() {
     Theme.autoWallpaperPalette = !Theme.autoWallpaperPalette
     if (Theme.autoWallpaperPalette) Theme.refreshPalette()
+  }
+
+  function clearCache() {
+    hub.cache = {}
+    hub.results = []
+    hub.notice = "Cache dibersihkan"
+    LocalWallpapers.setOnlinePool([])
+    cacheClearProc.exec(["sh", "-c", 'rm -rf "$HOME/.local/share/wallpapers/online"/* 2>/dev/null || true'])
   }
 
   function runQuick(cmd) {
@@ -594,6 +639,11 @@ Rectangle {
     stdout: StdioCollector {
       onStreamFinished: hub.colorPickerAvailable = text.trim() === "yes"
     }
+  }
+
+  Process {
+    id: cacheClearProc
+    onExited: (exitCode, exitStatus) => {}
   }
 
   Process {
@@ -832,6 +882,10 @@ Rectangle {
       color: Qt.rgba(0, 0, 0, 0.45)
       focus: true
       Keys.onEscapePressed: hub.closeModal()
+      Keys.onLeftPressed: hub.cycleTab(-1)
+      Keys.onRightPressed: hub.cycleTab(1)
+      Keys.onTabPressed: hub.cycleTab(1)
+      Keys.onBacktabPressed: hub.cycleTab(-1)
 
       MouseArea {
         anchors.fill: parent
@@ -1101,15 +1155,76 @@ Rectangle {
                     }
                   }
 
+                  Rectangle {
+                    width: parent.width
+                    height: 32
+                    radius: 10
+                    color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
+                    border.width: 1
+                    border.color: notifSearchInput.activeFocus ? pal.accent : Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+                    TextInput {
+                      id: notifSearchInput
+                      anchors { left: parent.left; leftMargin: 10; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                      color: pal.fg
+                      font.pixelSize: 11
+                      selectionColor: pal.accent
+                      selectedTextColor: pal.bg
+                      clip: true
+                      onTextChanged: hub.notifSearch = text
+                      Keys.onEscapePressed: text = ""
+                    }
+
+                    Text {
+                      anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+                      visible: notifSearchInput.text.length === 0
+                      text: "Cari notifikasi..."
+                      color: pal.dim
+                      font.pixelSize: 11
+                    }
+                  }
+
+                  Flow {
+                    visible: hub.notifApps.length > 0
+                    width: parent.width
+                    spacing: 6
+
+                    PanelChip {
+                      text: "Semua"
+                      active: hub.notifApp === ""
+                      onClicked: hub.notifApp = ""
+                    }
+
+                    Repeater {
+                      model: hub.notifApps
+                      Row {
+                        required property var modelData
+                        spacing: 2
+                        PanelChip {
+                          text: modelData.name + " (" + modelData.count + ")"
+                          active: hub.notifApp === modelData.name
+                          tooltip: "Filter notifikasi aplikasi " + modelData.name
+                          onClicked: hub.notifApp = hub.notifApp === modelData.name ? "" : modelData.name
+                        }
+                        IconChip {
+                          icon: "delete_sweep"
+                          buttonSize: 22
+                          tooltip: "Hapus semua notifikasi " + modelData.name
+                          onClicked: Notifier.clearApp(modelData.name)
+                        }
+                      }
+                    }
+                  }
+
                   Text {
-                    visible: Notifier.history.length === 0 && Notifier.persistedOnly.length === 0
+                    visible: hub.notifHistoryFiltered.length === 0 && hub.notifPersistedFiltered.length === 0
                     text: "Tidak ada notifikasi"
                     color: pal.dim
                     font.pixelSize: 11
                   }
 
                   Repeater {
-                    model: Notifier.history
+                    model: hub.notifHistoryFiltered
 
                     NotificationCard {
                       required property var modelData
@@ -1120,7 +1235,7 @@ Rectangle {
                   }
 
                   Repeater {
-                    model: Notifier.persistedOnly
+                    model: hub.notifPersistedFiltered
 
                     SavedNotificationCard {
                       required property var modelData
@@ -1425,6 +1540,13 @@ Rectangle {
                     onClicked: Settings.setSlideshow(true, modelData)
                   }
                 }
+
+                PanelChip {
+                  text: "Bersihkan cache"
+                  icon: "delete_sweep"
+                  tooltip: "Hapus cache pencarian & file wallpaper online"
+                  onClicked: hub.clearCache()
+                }
               }
             }
 
@@ -1556,7 +1678,6 @@ Rectangle {
                   }
 
                   IconChip {
-                    visible: tile.item.source === "local"
                     anchors { top: parent.top; right: parent.right; topMargin: 8; rightMargin: 8 }
                     readonly property bool fav: (LocalWallpapers.favorites ?? []).indexOf(tile.item.path) !== -1
                     icon: fav ? "star" : "star_border"

@@ -18,15 +18,15 @@ Item {
 
     Text {
       anchors.verticalCenter: parent.verticalCenter
-      text: "fiber_manual_record"
+      text: Recorder.paused ? "pause_circle" : "fiber_manual_record"
       font.family: "Material Symbols Rounded"
       font.pixelSize: 15
-      color: "#ff6b6b"
+      color: Recorder.paused ? pal.accent : "#ff6b6b"
     }
 
     Text {
       anchors.verticalCenter: parent.verticalCenter
-      text: Recorder.formatElapsed(Recorder.elapsed)
+      text: Recorder.formatElapsed(Recorder.elapsed) + (Recorder.paused ? " (jeda)" : "") + (Recorder.audioEnabled ? " • audio" : "")
       color: pal.fg
       font.pixelSize: 11
       font.weight: Font.Medium
@@ -36,14 +36,18 @@ Item {
   MouseArea {
     id: recMouse
     anchors.fill: parent
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
-    onClicked: Recorder.stop()
+    onClicked: mouse => {
+      if (mouse.button === Qt.RightButton) Recorder.togglePause()
+      else Recorder.stop()
+    }
   }
 
   HoverTip {
     anchorItem: root
-    text: "Rekam layar — klik untuk berhenti" + (Recorder.currentFile !== "" ? "\n" + Recorder.currentFile : "")
+    text: "Rekam layar — klik kiri berhenti, klik kanan jeda/lanjut" + (Recorder.currentFile !== "" ? "\n" + Recorder.currentFile : "")
     visible: recMouse.containsMouse
   }
 }

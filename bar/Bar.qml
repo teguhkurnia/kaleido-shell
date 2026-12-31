@@ -86,6 +86,11 @@ PanelWindow {
       pal: bar.pal
       anchors.verticalCenter: parent.verticalCenter
     }
+
+    KeyboardIndicator {
+      pal: bar.pal
+      anchors.verticalCenter: parent.verticalCenter
+    }
   }
 
   StatusArea {
