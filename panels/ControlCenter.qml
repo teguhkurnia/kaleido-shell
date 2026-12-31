@@ -28,7 +28,6 @@ Rectangle {
   property string monitor: Settings.wallpaperMonitor
   property string orientation: Settings.wallpaperOrientation
   property string wallpaperMenu: ""
-  property bool showUtamaAppearance: false
   property bool showMoreMenu: false
   readonly property var orientationOptions: [
     { label: "Semua", value: "all" },
@@ -273,7 +272,6 @@ Rectangle {
 
   function selectTab(value) {
     hub.wallpaperMenu = ""
-    hub.showUtamaAppearance = false
     hub.showMoreMenu = false
     if (value === "wallpaper") hub.openWallpaperTab()
     else {
@@ -301,7 +299,6 @@ Rectangle {
     hub.tab = "utama"
     hub.notice = ""
     hub.wallpaperMenu = ""
-    hub.showUtamaAppearance = false
     hub.showMoreMenu = false
   }
 
@@ -309,7 +306,6 @@ Rectangle {
     hub.tab = "wallpaper"
     hub.notice = ""
     hub.wallpaperMenu = ""
-    hub.showUtamaAppearance = false
     hub.showMoreMenu = false
     if (hub.source !== "local" && hub.apiKey === "") apiKeyFile.reload()
     if (hub.source === "local") {
@@ -1116,7 +1112,7 @@ Rectangle {
             topMargin: 10; leftMargin: 14; rightMargin: 14; bottomMargin: 14
           }
 
-          // ================= TAB UTAMA =================
+          // ================= TAB UTAMA (Mode & Aksi) =================
           Item {
             id: homeTab
             visible: hub.tab === "utama"
@@ -1339,50 +1335,6 @@ Rectangle {
                     }
                   }
 
-                  Rectangle {
-                    id: tampilanRow
-                    width: parent.width
-                    height: 48
-                    radius: 16
-                    color: pal.card
-                    border.width: 1
-                    border.color: hub.showUtamaAppearance
-                      ? pal.accent
-                      : Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
-
-                    Text {
-                      anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 16 }
-                      text: "Tampilan"
-                      color: pal.fg
-                      font.pixelSize: 12
-                    }
-
-                    Row {
-                      anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 14 }
-                      spacing: 6
-
-                      Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: hub.appearanceLabel
-                        color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.78)
-                        font.pixelSize: 11
-                      }
-                      Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "chevron_right"
-                        font.family: "Material Symbols Rounded"
-                        font.pixelSize: 18
-                        color: pal.dim
-                      }
-                    }
-
-                    MouseArea {
-                      anchors.fill: parent
-                      cursorShape: Qt.PointingHandCursor
-                      onClicked: hub.showUtamaAppearance = !hub.showUtamaAppearance
-                    }
-                  }
-
                   ControlSlider {
                     visible: hub.brightnessAvailable
                     width: parent.width
@@ -1558,59 +1510,6 @@ Rectangle {
                   }
                 }
 
-              }
-            }
-
-            MouseArea {
-              visible: hub.showUtamaAppearance
-              anchors.fill: parent
-              z: 90
-              onClicked: hub.showUtamaAppearance = false
-            }
-
-            Rectangle {
-              id: utamaAppearanceCard
-              visible: hub.showUtamaAppearance
-              readonly property point sourcePos: {
-                let p = tampilanRow
-                while (p && p !== homeTab) {
-                  p.x
-                  p.y
-                  p = p.parent
-                }
-                homeFlick.contentY
-                return tampilanRow.mapToItem(homeTab, 0, 0)
-              }
-              width: Math.min(homeTab.width, 340)
-              height: Math.min(340, utamaAppearanceCol.implicitHeight + 24)
-              x: Math.max(0, Math.min(homeTab.width - width, sourcePos.x))
-              y: Math.max(0, Math.min(homeTab.height - height, sourcePos.y + tampilanRow.height + 6))
-              radius: 14
-              color: pal.card
-              border.width: 1
-              border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.14)
-              z: 95
-
-              MouseArea {
-                anchors.fill: parent
-                onPressed: mouse.accepted = true
-              }
-
-              Flickable {
-                anchors.fill: parent
-                contentWidth: width
-                contentHeight: utamaAppearanceCol.implicitHeight + 24
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-
-                AppearanceControls {
-                  id: utamaAppearanceCol
-                  x: 12
-                  y: 12
-                  width: utamaAppearanceCard.width - 24
-                  pal: hub.pal
-                  hub: hub
-                }
               }
             }
           }
