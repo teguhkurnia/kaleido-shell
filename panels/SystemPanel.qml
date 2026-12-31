@@ -8,10 +8,11 @@ import QtQuick
 import "../services"
 import "../components"
 
-// Panel Sistem: audio, jaringan (jika ada), bluetooth (jika ada), profil daya, baterai (jika ada), ringkasan
+// Panel Sistem: audio, profil daya, metrik, proses, idle, jadwal, jaringan opsional
 Item {
   id: panel
   property var pal: Theme.resolvePalette(parent)
+  property string settingsPanel: ""
 
   // Audio: track semua kandidat sink/source agar pilihan device lengkap dan reaktif
   PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
@@ -25,11 +26,15 @@ Item {
   readonly property var audioSinks: audioSinkCandidates.filter(n => n.ready)
   readonly property var audioSources: audioSourceCandidates.filter(n => n.ready)
   readonly property bool hasAudio: audioSinks.length > 0 || audioSources.length > 0
+  readonly property var defaultSinkAudio: Pipewire.defaultAudioSink?.audio ?? null
   readonly property var defaultSourceAudio: Pipewire.defaultAudioSource?.audio ?? null
-  readonly property string defaultSourceName: audioName(Pipewire.defaultAudioSource)
-  property var selectedProc: null
+  readonly property int sinkPercent: Math.round((panel.defaultSinkAudio?.volume ?? 0) * 100)
+  readonly property int sourcePercent: Math.round((panel.defaultSourceAudio?.volume ?? 0) * 100)
+  readonly property string defaultSinkName: panel.shortAudioName(Pipewire.defaultAudioSink)
+  readonly property string defaultSourceName: panel.shortAudioName(Pipewire.defaultAudioSource)
   readonly property var appStreams: (Pipewire.nodes.values ?? []).filter(n =>
     n && n.isStream && n.isSink && (n.type & PwNodeType.Audio) !== 0)
+
   function streamName(node) {
     if (!node) return ""
     const p = node.properties ?? {}
@@ -39,6 +44,33 @@ Item {
   function audioName(node) {
     if (!node) return ""
     return String(node.description || node.nickname || node.properties?.["node.description"] || node.name || ("#" + node.id))
+  }
+
+  function shortAudioName(node) {
+    const n = panel.audioName(node)
+    if (n === "") return "-"
+    return n.replace(/\s*Analog Stereo$/i, "")
+      .replace(/\s*Digital Stereo.*$/i, "")
+      .replace(/\s*\(.*\)$/i, "")
+      .trim() || n
+  }
+
+  function cycleSink() {
+    if (panel.audioSinks.length < 2) return
+    const cur = Pipewire.defaultAudioSink?.id
+    let idx = 0
+    for (let i = 0; i < panel.audioSinks.length; i++)
+      if (panel.audioSinks[i].id === cur) { idx = i; break }
+    panel.setSink(panel.audioSinks[(idx + 1) % panel.audioSinks.length])
+  }
+
+  function cycleSource() {
+    if (panel.audioSources.length < 2) return
+    const cur = Pipewire.defaultAudioSource?.id
+    let idx = 0
+    for (let i = 0; i < panel.audioSources.length; i++)
+      if (panel.audioSources[i].id === cur) { idx = i; break }
+    panel.setSource(panel.audioSources[(idx + 1) % panel.audioSources.length])
   }
 
   function setSink(node) {
@@ -136,19 +168,6 @@ Item {
     }
   }
 
-  // Profil daya (hanya jika power-profiles-daemon tersedia)
-  property var powerProfiles: []
-  property string currentProfile: ""
-
-  function refreshPowerProfiles() {
-    if (!powerListProc.running) powerListProc.running = true
-  }
-
-  function setPowerProfile(value) {
-    if (powerSetProc.running) return
-    powerSetProc.exec(["powerprofilesctl", "set", value])
-  }
-
   readonly property string batteryDetail: {
     if (!panel.battery) return ""
     const parts = []
@@ -175,6 +194,33 @@ Item {
     return m + "m"
   }
 
+  // Profil daya (hanya jika power-profiles-daemon tersedia)
+  property var powerProfiles: []
+  property string currentProfile: ""
+
+  function refreshPowerProfiles() {
+    if (!powerListProc.running) powerListProc.running = true
+  }
+
+  function setPowerProfile(value) {
+    if (powerSetProc.running) return
+    powerSetProc.exec(["powerprofilesctl", "set", value])
+  }
+
+  readonly property var powerOptions: {
+    const order = ["power-saver", "balanced", "performance"]
+    const list = order.filter(p => (panel.powerProfiles ?? []).indexOf(p) !== -1)
+    for (const p of (panel.powerProfiles ?? [])) if (list.indexOf(p) === -1) list.push(p)
+    return list
+  }
+
+  function powerLabel(value) {
+    if (value === "performance") return "Performa"
+    if (value === "balanced") return "Seimbang"
+    if (value === "power-saver") return "Hemat"
+    return value
+  }
+
   // Ringkasan sistem
   property string uptimeText: "-"
   property string loadText: "-"
@@ -184,12 +230,17 @@ Item {
   property int ramPercent: 0
   property int diskPercent: 0
 
-  function powerLabel(value) {
-    if (value === "performance") return "Performa"
-    if (value === "balanced") return "Seimbang"
-    if (value === "power-saver") return "Hemat"
-    return value
+  readonly property string loadShort: {
+    const p = String(panel.loadText ?? "").split("/")[0].trim()
+    return p === "" || p === "-" ? "-" : p.replace(".", ",")
   }
+
+  readonly property var metricItems: [
+    { label: "RAM", value: panel.ramPercent + "%" },
+    { label: "Disk", value: panel.diskPercent > 0 ? panel.diskPercent + "%" : "-" },
+    { label: "Suhu", value: panel.temps.length > 0 ? Math.round(panel.temps[0].value) + "°" : "-" },
+    { label: "Load", value: panel.loadShort }
+  ]
 
   function formatUptime(sec) {
     const s = Math.max(0, Math.floor(sec))
@@ -227,6 +278,10 @@ Item {
       if (found.length >= 4) break
     }
     panel.temps = found
+  }
+
+  function openBtop() {
+    Quickshell.execDetached(["kitty", "-e", "btop"])
   }
 
   FileView {
@@ -307,8 +362,6 @@ Item {
           out.push({ pid: Number(m[1]), name: m[2].trim(), cpu: cpu })
         }
         panel.topProcs = out
-        if (panel.selectedProc && !out.some(p => p.pid === panel.selectedProc.pid))
-          panel.selectedProc = null
       }
     }
     onExited: (exitCode, exitStatus) => {
@@ -319,20 +372,13 @@ Item {
   Process {
     id: killProc
     onExited: (exitCode, exitStatus) => {
-      panel.selectedProc = null
       if (!psProc.running) psProc.running = true
     }
   }
 
-  function killProcess(proc, force) {
+  function killProcess(proc) {
     if (!proc || killProc.running) return
-    const sig = force ? "KILL" : "TERM"
-    killProc.exec(["sh", "-c", 'kill -' + sig + ' "$1" 2>/dev/null || true', "sh", String(proc.pid)])
-  }
-
-  function reniceProcess(proc) {
-    if (!proc || killProc.running) return
-    killProc.exec(["renice", "5", "-p", String(proc.pid)])
+    killProc.exec(["sh", "-c", 'kill -TERM "$1" 2>/dev/null || true', "sh", String(proc.pid)])
   }
 
   Process {
@@ -412,137 +458,554 @@ Item {
       width: flick.width
       spacing: 12
 
-      SectionCard {
-        visible: panel.audioSinks.length > 0
-        title: "Perangkat output"
+      // ================= AUDIO =================
+      Rectangle {
+        visible: panel.hasAudio
+        width: parent.width
+        height: audioCol.implicitHeight + 28
+        radius: 16
+        color: pal.card
+        border.width: 1
+        border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
-        Flow {
-          width: parent.width
-          spacing: 6
+        Column {
+          id: audioCol
+          x: 14
+          y: 12
+          width: parent.width - 28
+          spacing: 10
 
-          Repeater {
-            model: panel.audioSinks
-            PanelChip {
-              required property var modelData
-              readonly property bool selected: Pipewire.defaultAudioSink?.id === modelData?.id
-              icon: selected ? "radio_button_checked" : "radio_button_unchecked"
-              text: panel.audioName(modelData)
-              active: selected
-              tooltip: selected
-                ? "Output audio aktif: " + panel.audioName(modelData)
-                : "Jadikan output audio default: " + panel.audioName(modelData)
-              onClicked: panel.setSink(modelData)
+          Item {
+            width: parent.width
+            height: 40
+
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              text: "Output"
+              color: pal.fg
+              font.pixelSize: 11
+            }
+
+            Rectangle {
+              anchors { left: parent.left; leftMargin: 58; right: parent.right }
+              height: 40
+              radius: 20
+              color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+              Row {
+                anchors { left: parent.left; leftMargin: 16; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                spacing: 8
+
+                Text {
+                  width: parent.width - 24
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: panel.defaultSinkName
+                  color: pal.fg
+                  font.pixelSize: 11
+                  elide: Text.ElideRight
+                }
+                Text {
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: "expand_more"
+                  font.family: "Material Symbols Rounded"
+                  font.pixelSize: 16
+                  color: pal.dim
+                }
+              }
+
+              MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: panel.cycleSink()
+              }
             }
           }
-        }
-      }
 
-      SectionCard {
-        visible: panel.audioSources.length > 0
-        title: "Perangkat input"
-
-        Flow {
-          width: parent.width
-          spacing: 6
-
-          Repeater {
-            model: panel.audioSources
-            PanelChip {
-              required property var modelData
-              readonly property bool selected: Pipewire.defaultAudioSource?.id === modelData?.id
-              icon: selected ? "radio_button_checked" : "radio_button_unchecked"
-              text: panel.audioName(modelData)
-              active: selected
-              tooltip: selected
-                ? "Input audio aktif: " + panel.audioName(modelData)
-                : "Jadikan input audio default: " + panel.audioName(modelData)
-              onClicked: panel.setSource(modelData)
+          AudioLevel {
+            width: parent.width
+            icon: "volume_up"
+            mutedIcon: "volume_off"
+            muted: !!panel.defaultSinkAudio?.muted
+            enabled: panel.defaultSinkAudio !== null
+            value: panel.defaultSinkAudio?.volume ?? 0
+            maxValue: 1
+            valueText: panel.sinkPercent + "%"
+            onSetValue: v => {
+              if (panel.defaultSinkAudio)
+                panel.defaultSinkAudio.volume = Math.max(0, Math.min(1, v))
+            }
+            onToggleMute: {
+              if (panel.defaultSinkAudio)
+                panel.defaultSinkAudio.muted = !panel.defaultSinkAudio.muted
             }
           }
-        }
-      }
 
-      SectionCard {
-        visible: panel.defaultSourceAudio !== null
-        title: "Volume input"
+          Item {
+            width: parent.width
+            height: 40
 
-        Row {
-          width: parent.width
-          spacing: 8
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              text: "Input"
+              color: pal.fg
+              font.pixelSize: 11
+            }
 
-          Text {
-            width: parent.width - 34
-            anchors.verticalCenter: parent.verticalCenter
-            text: panel.defaultSourceName !== "" ? panel.defaultSourceName : "Input default"
-            color: pal.fg
-            font.pixelSize: 11
-            elide: Text.ElideRight
+            Rectangle {
+              anchors { left: parent.left; leftMargin: 58; right: parent.right }
+              height: 40
+              radius: 20
+              color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+              Row {
+                anchors { left: parent.left; leftMargin: 16; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                spacing: 8
+
+                Text {
+                  width: parent.width - 24
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: panel.defaultSourceName
+                  color: pal.fg
+                  font.pixelSize: 11
+                  elide: Text.ElideRight
+                }
+                Text {
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: "expand_more"
+                  font.family: "Material Symbols Rounded"
+                  font.pixelSize: 16
+                  color: pal.dim
+                }
+              }
+
+              MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: panel.cycleSource()
+              }
+            }
           }
 
-          IconChip {
-            icon: panel.defaultSourceAudio?.muted ? "mic_off" : "mic"
-            active: !!panel.defaultSourceAudio?.muted
-            tooltip: panel.defaultSourceAudio?.muted ? "Bunyikan mikrofon" : "Bisukan mikrofon"
-            buttonSize: 24
-            onClicked: {
+          AudioLevel {
+            width: parent.width
+            icon: "mic"
+            mutedIcon: "mic_off"
+            muted: !!panel.defaultSourceAudio?.muted
+            enabled: panel.defaultSourceAudio !== null
+            value: panel.defaultSourceAudio?.volume ?? 0
+            maxValue: 1.5
+            valueText: panel.sourcePercent + "%"
+            onSetValue: v => {
+              if (panel.defaultSourceAudio)
+                panel.defaultSourceAudio.volume = Math.max(0, Math.min(1.5, v))
+            }
+            onToggleMute: {
               if (panel.defaultSourceAudio)
                 panel.defaultSourceAudio.muted = !panel.defaultSourceAudio.muted
             }
           }
-        }
 
-        Item {
-          id: micSlider
-          width: parent.width
-          height: 16
-
-          Rectangle {
-            id: micTrack
-            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-            height: 6
-            radius: 3
-            color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
-
-            Rectangle {
-              width: parent.width * Math.max(0, Math.min(1, (panel.defaultSourceAudio?.volume ?? 0) / 1.5))
-              height: parent.height
-              radius: 3
-              color: pal.accent
-            }
+          Text {
+            visible: panel.appStreams.length > 0
+            text: "Per aplikasi"
+            color: pal.dim
+            font.pixelSize: 10
           }
 
-          Rectangle {
-            width: 12; height: 12; radius: 6
-            color: pal.accent
-            anchors.verticalCenter: parent.verticalCenter
-            x: Math.max(0, Math.min(micTrack.width - width,
-              micTrack.width * Math.max(0, Math.min(1, (panel.defaultSourceAudio?.volume ?? 0) / 1.5)) - width / 2))
-          }
+          Repeater {
+            model: panel.appStreams
 
-          MouseArea {
-            anchors.fill: parent
-            enabled: panel.defaultSourceAudio !== null
-            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onPressed: mouse => {
-              if (panel.defaultSourceAudio && micTrack.width > 0)
-                panel.defaultSourceAudio.volume = Math.max(0, Math.min(1.5, mouse.x / micTrack.width * 1.5))
-            }
-            onPositionChanged: mouse => {
-              if (pressed && panel.defaultSourceAudio && micTrack.width > 0)
-                panel.defaultSourceAudio.volume = Math.max(0, Math.min(1.5, mouse.x / micTrack.width * 1.5))
+            Row {
+              required property var modelData
+              width: parent.width
+              height: 32
+              spacing: 6
+
+              Text {
+                width: 104
+                anchors.verticalCenter: parent.verticalCenter
+                text: panel.streamName(modelData).replace(/\.exe$/i, "").replace(/-bin$/i, "")
+                color: pal.fg
+                font.pixelSize: 11
+                elide: Text.ElideRight
+              }
+
+              AudioLevel {
+                width: parent.width - 110
+                anchors.verticalCenter: parent.verticalCenter
+                icon: "volume_up"
+                mutedIcon: "volume_off"
+                muted: !!modelData?.audio?.muted
+                enabled: !!modelData?.audio
+                value: modelData?.audio?.volume ?? 0
+                maxValue: 1
+                valueText: Math.round((modelData?.audio?.volume ?? 0) * 100) + "%"
+                onSetValue: v => {
+                  if (modelData?.audio)
+                    modelData.audio.volume = Math.max(0, Math.min(1, v))
+                }
+                onToggleMute: {
+                  if (modelData?.audio)
+                    modelData.audio.muted = !modelData.audio.muted
+                }
+              }
             }
           }
         }
       }
 
-      // Jaringan & Bluetooth: hanya tampil jika perangkat/adaptor tersedia
-      SectionCard {
-        visible: panel.hasWifi || panel.hasBluetooth
-        title: "Jaringan dan Bluetooth"
+      // ================= PROFIL DAYA =================
+      Rectangle {
+        visible: panel.powerOptions.length > 1
+        width: parent.width
+        height: powerCol.implicitHeight + 26
+        radius: 16
+        color: pal.card
+        border.width: 1
+        border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
         Column {
+          id: powerCol
+          x: 14
+          y: 12
+          width: parent.width - 28
+          spacing: 8
+
+          Text {
+            text: "Profil daya"
+            color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.72)
+            font.pixelSize: 11
+            font.weight: Font.Medium
+          }
+
+          Row {
+            id: powerRow
+            width: parent.width
+            spacing: 8
+
+            Repeater {
+              model: panel.powerOptions
+
+              Rectangle {
+                required property string modelData
+                width: (powerRow.width - powerRow.spacing * (panel.powerOptions.length - 1)) / Math.max(1, panel.powerOptions.length)
+                height: 40
+                radius: 20
+                color: panel.currentProfile === modelData
+                  ? pal.accent
+                  : Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+                Text {
+                  anchors.centerIn: parent
+                  text: panel.powerLabel(modelData)
+                  color: panel.currentProfile === modelData ? pal.bg : pal.fg
+                  font.pixelSize: 11
+                  font.weight: Font.Medium
+                }
+
+                MouseArea {
+                  anchors.fill: parent
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: panel.setPowerProfile(modelData)
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // ================= METRIK =================
+      Column {
+        width: parent.width
+        spacing: 8
+
+        Row {
+          id: metricRow
           width: parent.width
           spacing: 8
+
+          Repeater {
+            model: panel.metricItems
+
+            Rectangle {
+              required property var modelData
+              width: (metricRow.width - metricRow.spacing * (panel.metricItems.length - 1)) / Math.max(1, panel.metricItems.length)
+              height: 64
+              radius: 14
+              color: pal.card
+              border.width: 1
+              border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+              Column {
+                anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 12 }
+                spacing: 2
+
+                Text {
+                  text: modelData.label
+                  color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.72)
+                  font.pixelSize: 10
+                }
+                Text {
+                  text: modelData.value
+                  color: pal.fg
+                  font.pixelSize: 20
+                  font.weight: Font.DemiBold
+                }
+              }
+            }
+          }
+        }
+
+        Text {
+          visible: panel.hasBattery && panel.batteryDetail !== ""
+          width: parent.width
+          text: panel.batteryDetail
+          color: pal.dim
+          font.pixelSize: 10
+          wrapMode: Text.WordWrap
+        }
+      }
+
+      // ================= PROSES TERATAS =================
+      Rectangle {
+        visible: panel.topProcs.length > 0
+        width: parent.width
+        height: procCol.implicitHeight + 24
+        radius: 16
+        color: pal.card
+        border.width: 1
+        border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+        Column {
+          id: procCol
+          x: 14
+          y: 12
+          width: parent.width - 28
+          spacing: 8
+
+          Item {
+            width: parent.width
+            height: 30
+
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              text: "Proses teratas (CPU)"
+              color: pal.fg
+              font.pixelSize: 12
+              font.weight: Font.DemiBold
+            }
+
+            Rectangle {
+              anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+              width: btopRow.implicitWidth + 22
+              height: 30
+              radius: 15
+              color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+              Row {
+                id: btopRow
+                anchors.centerIn: parent
+                spacing: 4
+
+                Text {
+                  text: "Buka btop"
+                  color: pal.fg
+                  font.pixelSize: 11
+                }
+              }
+
+              MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: panel.openBtop()
+              }
+            }
+          }
+
+          Repeater {
+            model: panel.topProcs
+
+            Item {
+              required property var modelData
+              width: parent.width
+              height: 32
+
+              Text {
+                width: 108
+                anchors.verticalCenter: parent.verticalCenter
+                text: modelData.name
+                color: pal.fg
+                font.pixelSize: 11
+                elide: Text.ElideRight
+              }
+
+              Item {
+                anchors { left: parent.left; leftMargin: 118; right: cpuText.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                height: 14
+
+                Rectangle {
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: parent.width
+                  height: 6
+                  radius: 3
+                  color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.12)
+
+                  Rectangle {
+                    width: parent.width * Math.max(0, Math.min(1, modelData.cpu / 100))
+                    height: parent.height
+                    radius: 3
+                    color: pal.accent
+                  }
+                }
+              }
+
+              Text {
+                id: cpuText
+                anchors { right: killBtn.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                width: 38
+                horizontalAlignment: Text.AlignRight
+                text: Math.round(modelData.cpu) + "%"
+                color: pal.fg
+                font.pixelSize: 11
+              }
+
+              Rectangle {
+                id: killBtn
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                width: 28
+                height: 28
+                radius: 14
+                color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+                Text {
+                  anchors.centerIn: parent
+                  text: "close"
+                  font.family: "Material Symbols Rounded"
+                  font.pixelSize: 16
+                  color: pal.fg
+                }
+
+                MouseArea {
+                  id: killMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: panel.killProcess(modelData)
+                }
+
+                HoverTip {
+                  anchorItem: killBtn
+                  text: "Hentikan " + modelData.name + " (SIGTERM)"
+                  visible: killMouse.containsMouse
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // ================= REKAM LAYAR (opsional) =================
+      Rectangle {
+        visible: Recorder.available
+        width: parent.width
+        height: recCol.implicitHeight + 26
+        radius: 16
+        color: pal.card
+        border.width: 1
+        border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+        Column {
+          id: recCol
+          x: 14
+          y: 12
+          width: parent.width - 28
+          spacing: 8
+
+          Text {
+            text: "Rekam layar"
+            color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.72)
+            font.pixelSize: 11
+            font.weight: Font.Medium
+          }
+
+          Flow {
+            width: parent.width
+            spacing: 6
+
+            PanelChip {
+              text: "Audio"
+              icon: Recorder.audioEnabled ? "volume_up" : "volume_off"
+              active: Recorder.audioEnabled
+              tooltip: "Rekam audio: " + (Recorder.audioEnabled ? "Ya" : "Tidak")
+              onClicked: Recorder.audioEnabled = !Recorder.audioEnabled
+            }
+            PanelChip {
+              text: "Penuh"
+              icon: "videocam"
+              enabled: !Recorder.recording
+              tooltip: "Rekam layar penuh"
+              onClicked: Recorder.startFull()
+            }
+            PanelChip {
+              visible: Recorder.slurpAvailable
+              text: "Area"
+              icon: "crop_free"
+              enabled: !Recorder.recording
+              tooltip: "Rekam area layar"
+              onClicked: Recorder.startRegion()
+            }
+            PanelChip {
+              visible: Recorder.recording
+              text: Recorder.paused ? "Lanjut" : "Jeda"
+              icon: Recorder.paused ? "play_arrow" : "pause"
+              active: Recorder.paused
+              tooltip: Recorder.paused ? "Lanjutkan rekaman" : "Jeda rekaman"
+              onClicked: Recorder.togglePause()
+            }
+            PanelChip {
+              visible: Recorder.recording
+              text: "Berhenti"
+              icon: "stop_circle"
+              active: true
+              tooltip: "Hentikan rekaman"
+              onClicked: Recorder.stop()
+            }
+          }
+
+          Text {
+            visible: Recorder.recording
+            width: parent.width
+            text: (Recorder.paused ? "Dijeda" : "Merekam") + " • " + Recorder.formatElapsed(Recorder.elapsed)
+            color: pal.dim
+            font.pixelSize: 10
+            elide: Text.ElideMiddle
+          }
+        }
+      }
+
+      // ================= JARINGAN & BLUETOOTH (kondisional) =================
+      Rectangle {
+        visible: panel.hasWifi || panel.hasBluetooth
+        width: parent.width
+        height: netCol.implicitHeight + 26
+        radius: 16
+        color: pal.card
+        border.width: 1
+        border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+        Column {
+          id: netCol
+          x: 14
+          y: 12
+          width: parent.width - 28
+          spacing: 8
+
+          Text {
+            text: "Jaringan dan Bluetooth"
+            color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.72)
+            font.pixelSize: 11
+            font.weight: Font.Medium
+          }
 
           Column {
             visible: panel.hasWifi
@@ -673,323 +1136,160 @@ Item {
         }
       }
 
-      SectionCard {
-        visible: panel.powerProfiles.length > 1
-        title: "Profil daya"
+      // ================= IDLE & JADWAL =================
+      Rectangle {
+        width: parent.width
+        height: 50
+        radius: 14
+        color: pal.card
+        border.width: 1
+        border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
-        Flow {
-          width: parent.width
-          spacing: 6
+        Item {
+          anchors { fill: parent; leftMargin: 16; rightMargin: 12 }
 
-          Repeater {
-            model: panel.powerProfiles
-            PanelChip {
-              required property string modelData
-              text: panel.powerLabel(modelData)
-              active: panel.currentProfile === modelData
-              onClicked: panel.setPowerProfile(modelData)
-            }
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Idle"
+            color: pal.fg
+            font.pixelSize: 12
+          }
+
+          Text {
+            anchors { right: chevronIdle.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            text: Settings.idleDimMinutes + " • " + Settings.idleLockMinutes + " • " + Settings.idleSleepMinutes + " mnt"
+            color: pal.dim
+            font.pixelSize: 11
+          }
+
+          Text {
+            id: chevronIdle
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            text: "chevron_right"
+            font.family: "Material Symbols Rounded"
+            font.pixelSize: 18
+            color: pal.dim
+          }
+
+          MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: panel.settingsPanel = "idle"
           }
         }
       }
 
-      SectionCard {
-        visible: NightLight.available
-        title: "Night light"
+      Rectangle {
+        width: parent.width
+        height: 50
+        radius: 14
+        color: pal.card
+        border.width: 1
+        border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
-        Flow {
-          width: parent.width
-          spacing: 6
+        Item {
+          anchors { fill: parent; leftMargin: 16; rightMargin: 12 }
 
-          PanelChip {
-            icon: "nightlight"
-            active: NightLight.active
-            tooltip: "Night light (hyprsunset): " + (NightLight.active ? "Aktif" : "Mati")
-            onClicked: Settings.setNightLight(!Settings.nightLightEnabled, undefined, undefined)
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Jadwal tema"
+            color: pal.fg
+            font.pixelSize: 12
           }
 
-          PanelChip {
-            icon: "schedule"
-            active: Settings.nightLightSchedule
-            tooltip: "Jadwal night light "
-              + (Settings.nightLightStart < 10 ? "0" : "") + Settings.nightLightStart + ":00–"
-              + (Settings.nightLightEnd < 10 ? "0" : "") + Settings.nightLightEnd + ":00"
-            onClicked: Settings.setNightLight(undefined, !Settings.nightLightSchedule, undefined)
+          Text {
+            anchors { right: chevronTheme.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            text: (Settings.themeLightStart < 10 ? "0" : "") + Settings.themeLightStart + ":00–"
+              + (Settings.themeDarkStart < 10 ? "0" : "") + Settings.themeDarkStart + ":00"
+            color: pal.dim
+            font.pixelSize: 11
           }
-        }
-      }
 
-      SectionCard {
-        visible: panel.appStreams.length > 0
-        title: "Volume per aplikasi"
+          Text {
+            id: chevronTheme
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            text: "chevron_right"
+            font.family: "Material Symbols Rounded"
+            font.pixelSize: 18
+            color: pal.dim
+          }
 
-        Repeater {
-          model: panel.appStreams
-
-          Column {
-            id: streamRow
-            required property var modelData
-            width: parent.width
-            spacing: 4
-
-            Row {
-              width: parent.width
-              spacing: 8
-
-              Text {
-                width: parent.width - 30
-                text: panel.streamName(streamRow.modelData)
-                color: pal.fg
-                font.pixelSize: 11
-                elide: Text.ElideRight
-              }
-
-              IconChip {
-                icon: streamRow.modelData?.audio?.muted ? "volume_off" : "volume_up"
-                active: !!streamRow.modelData?.audio?.muted
-                tooltip: "Bisukan " + panel.streamName(streamRow.modelData)
-                buttonSize: 24
-                onClicked: {
-                  if (streamRow.modelData?.audio)
-                    streamRow.modelData.audio.muted = !streamRow.modelData.audio.muted
-                }
-              }
-            }
-
-            Item {
-              id: streamSlider
-              width: parent.width
-              height: 16
-
-              Rectangle {
-                id: streamTrack
-                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                height: 6
-                radius: 3
-                color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
-
-                Rectangle {
-                  width: parent.width * Math.max(0, Math.min(1, streamRow.modelData?.audio?.volume ?? 0))
-                  height: parent.height
-                  radius: 3
-                  color: pal.accent
-                }
-              }
-
-              Rectangle {
-                width: 12; height: 12; radius: 6
-                color: pal.accent
-                x: Math.max(0, Math.min(streamTrack.width - width,
-                  streamTrack.width * Math.max(0, Math.min(1, streamRow.modelData?.audio?.volume ?? 0)) - width / 2))
-                anchors.verticalCenter: parent.verticalCenter
-              }
-
-              MouseArea {
-                anchors.fill: parent
-                enabled: !!streamRow.modelData?.audio
-                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onPressed: mouse => {
-                  if (streamRow.modelData?.audio && streamTrack.width > 0)
-                    streamRow.modelData.audio.volume = Math.max(0, Math.min(1, mouse.x / streamTrack.width))
-                }
-                onPositionChanged: mouse => {
-                  if (pressed && streamRow.modelData?.audio && streamTrack.width > 0)
-                    streamRow.modelData.audio.volume = Math.max(0, Math.min(1, mouse.x / streamTrack.width))
-                }
-              }
-            }
+          MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: panel.settingsPanel = "theme"
           }
         }
       }
+    }
+  }
 
-      SectionCard {
-        visible: Recorder.available
-        title: "Rekam layar"
+  // ================= PANEL PENGATURAN =================
+  Rectangle {
+    visible: panel.settingsPanel !== ""
+    anchors.fill: parent
+    radius: 16
+    color: pal.bg
+    border.width: 1
+    border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
+    z: 60
 
-        Flow {
+    Flickable {
+      anchors.fill: parent
+      contentWidth: width
+      contentHeight: settingsCol.implicitHeight + 24
+      clip: true
+      boundsBehavior: Flickable.StopAtBounds
+
+      Column {
+        id: settingsCol
+        x: 14
+        y: 12
+        width: parent.width - 28
+        spacing: 8
+
+        Row {
           width: parent.width
-          spacing: 6
+          height: 30
+          spacing: 8
 
-          PanelChip {
-            text: "Audio"
-            icon: Recorder.audioEnabled ? "volume_up" : "volume_off"
-            active: Recorder.audioEnabled
-            tooltip: "Rekam audio: " + (Recorder.audioEnabled ? "Ya" : "Tidak")
-            onClicked: Recorder.audioEnabled = !Recorder.audioEnabled
-          }
-          PanelChip {
-            text: "Penuh"
-            icon: "videocam"
-            enabled: !Recorder.recording
-            tooltip: "Rekam layar penuh"
-            onClicked: Recorder.startFull()
-          }
-          PanelChip {
-            visible: Recorder.slurpAvailable
-            text: "Area"
-            icon: "crop_free"
-            enabled: !Recorder.recording
-            tooltip: "Rekam area layar"
-            onClicked: Recorder.startRegion()
-          }
-          PanelChip {
-            visible: Recorder.recording
-            text: Recorder.paused ? "Lanjut" : "Jeda"
-            icon: Recorder.paused ? "play_arrow" : "pause"
-            active: Recorder.paused
-            tooltip: Recorder.paused ? "Lanjutkan rekaman" : "Jeda rekaman"
-            onClicked: Recorder.togglePause()
-          }
-          PanelChip {
-            visible: Recorder.recording
-            text: "Berhenti"
-            icon: "stop_circle"
-            active: true
-            tooltip: "Hentikan rekaman"
-            onClicked: Recorder.stop()
-          }
-        }
-
-        Text {
-          visible: Recorder.recording
-          width: parent.width
-          text: (Recorder.paused ? "Dijeda" : "Merekam") + " • " + Recorder.formatElapsed(Recorder.elapsed)
-            + (Recorder.currentFile !== "" ? " • " + Recorder.currentFile : "")
-          color: pal.dim
-          font.pixelSize: 10
-          elide: Text.ElideMiddle
-        }
-      }
-
-      SectionCard {
-        title: "Ringkasan"
-
-        Text {
-          width: parent.width
-          text: "Uptime " + panel.uptimeText + " • Load " + panel.loadText
-            + (panel.temps.length > 0 ? " • Suhu " + Math.round(panel.temps[0].value) + " °C" : "")
-          color: pal.fg
-          font.pixelSize: 10
-          elide: Text.ElideRight
-        }
-
-        MeterBar { label: "RAM"; value: panel.ramPercent / 100 }
-        MeterBar { visible: panel.diskPercent > 0; label: "Disk"; value: panel.diskPercent / 100 }
-        MeterBar {
-          visible: panel.hasBattery
-          label: "Baterai"
-          value: panel.battery?.percentage ?? 0
-        }
-        Text {
-          visible: panel.hasBattery && panel.batteryDetail !== ""
-          width: parent.width
-          text: panel.batteryDetail
-          color: pal.dim
-          font.pixelSize: 10
-          wrapMode: Text.WordWrap
-        }
-      }
-
-      SectionCard {
-        visible: panel.topProcs.length > 0
-        title: "Proses teratas"
-
-        Repeater {
-          model: panel.topProcs
-
-          Item {
-            required property var modelData
-            width: parent.width
+          Rectangle {
+            width: 28
             height: 28
+            radius: 14
+            color: backMouse.containsMouse ? pal.accent : pal.card
+            anchors.verticalCenter: parent.verticalCenter
 
-            Rectangle {
-              anchors.fill: parent
-              radius: 8
-              color: panel.selectedProc && panel.selectedProc.pid === modelData.pid
-                ? Qt.rgba(pal.accent.r, pal.accent.g, pal.accent.b, 0.18)
-                : "transparent"
-            }
-
-            MeterBar {
-              anchors.fill: parent
-              label: modelData.name + " (" + modelData.pid + ")"
-              labelWidth: 124
-              value: Math.max(0, Math.min(1, modelData.cpu / 100))
+            Text {
+              anchors.centerIn: parent
+              text: "arrow_back"
+              font.family: "Material Symbols Rounded"
+              font.pixelSize: 16
+              color: backMouse.containsMouse ? pal.bg : pal.fg
             }
 
             MouseArea {
+              id: backMouse
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
-              onClicked: {
-                if (panel.selectedProc && panel.selectedProc.pid === modelData.pid)
-                  panel.selectedProc = null
-                else
-                  panel.selectedProc = modelData
-              }
+              onClicked: panel.settingsPanel = ""
             }
           }
-        }
 
-        Rectangle {
-          visible: panel.selectedProc !== null
-          width: parent.width
-          height: processConfirm.implicitHeight + 16
-          radius: 10
-          color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.45)
-          border.width: 1
-          border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
-
-          Column {
-            id: processConfirm
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
-            spacing: 6
-
-            Text {
-              width: parent.width
-              text: panel.selectedProc
-                ? panel.selectedProc.name + " (PID " + panel.selectedProc.pid + ") • CPU " + panel.selectedProc.cpu + "%"
-                : ""
-              color: pal.fg
-              font.pixelSize: 10
-              elide: Text.ElideRight
-            }
-
-            Row {
-              spacing: 6
-              PanelChip {
-                text: "Terminasi"
-                icon: "cancel"
-                onClicked: panel.killProcess(panel.selectedProc, false)
-              }
-              PanelChip {
-                text: "Paksa"
-                icon: "dangerous"
-                onClicked: panel.killProcess(panel.selectedProc, true)
-              }
-              PanelChip {
-                text: "Renice +5"
-                icon: "speed"
-                tooltip: "Naikkan nice value (prioritas lebih rendah)"
-                onClicked: panel.reniceProcess(panel.selectedProc)
-              }
-              PanelChip {
-                text: "Batal"
-                onClicked: panel.selectedProc = null
-              }
-            }
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: panel.settingsPanel === "idle" ? "Idle (menit)" : "Jadwal & tampilan"
+            color: pal.fg
+            font.pixelSize: 14
+            font.weight: Font.DemiBold
           }
         }
-      }
-
-      SectionCard {
-        title: "Pengaturan"
 
         Column {
+          visible: panel.settingsPanel === "idle"
           width: parent.width
-          spacing: 4
-
-          Text { text: "Idle (menit)"; color: pal.dim; font.pixelSize: 10 }
+          spacing: 5
 
           StepperRow {
             label: "Redup"
@@ -1012,9 +1312,14 @@ Item {
             value: Settings.idleSleepMinutes
             onChanged: v => Settings.setIdleMinutes(Settings.idleDimMinutes, Settings.idleLockMinutes, v)
           }
+        }
+
+        Column {
+          visible: panel.settingsPanel === "theme"
+          width: parent.width
+          spacing: 5
 
           Text { text: "Jadwal tema"; color: pal.dim; font.pixelSize: 10 }
-
           StepperRow {
             label: "Terang mulai"
             suffix: ":00"
@@ -1031,7 +1336,6 @@ Item {
           }
 
           Text { text: "DND otomatis"; color: pal.dim; font.pixelSize: 10 }
-
           StepperRow {
             label: "Mulai"
             suffix: ":00"
@@ -1048,7 +1352,6 @@ Item {
           }
 
           Text { text: "Night light"; color: pal.dim; font.pixelSize: 10 }
-
           StepperRow {
             label: "Suhu"
             suffix: "K"

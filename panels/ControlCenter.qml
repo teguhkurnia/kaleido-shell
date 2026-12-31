@@ -1062,7 +1062,16 @@ Rectangle {
             font.weight: Font.DemiBold
           }
 
+          Text {
+            visible: hub.tab === "sistem"
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            text: "Uptime " + (systemPanel ? systemPanel.uptimeText : "-")
+            color: pal.dim
+            font.pixelSize: 11
+          }
+
           IconChip {
+            visible: hub.tab !== "sistem"
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             icon: "close"
             tooltip: "Tutup Pusat Kontrol"
@@ -2136,6 +2145,7 @@ Rectangle {
 
           // ================= TAB SISTEM =================
           SystemPanel {
+            id: systemPanel
             visible: hub.tab === "sistem"
             anchors.fill: parent
           }
