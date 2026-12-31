@@ -16,7 +16,7 @@ Rectangle {
 
   width: 80
   height: width + 10
-  radius: 14
+  radius: 18
   color: active ? pal.accent : pal.card
   opacity: enabled ? 1 : 0.48
   border.width: active ? 0 : 1
@@ -24,13 +24,13 @@ Rectangle {
 
   Column {
     anchors.centerIn: parent
-    spacing: 5
+    spacing: 6
 
     Text {
       anchors.horizontalCenter: parent.horizontalCenter
       text: tile.icon
       font.family: "Material Symbols Rounded"
-      font.pixelSize: 22
+      font.pixelSize: 24
       color: tile.active ? pal.bg : pal.fg
     }
 
@@ -40,7 +40,7 @@ Rectangle {
       text: tile.label
       elide: Text.ElideRight
       color: tile.active ? pal.bg : pal.fg
-      font.pixelSize: 10
+      font.pixelSize: 11
       font.weight: Font.Medium
     }
   }

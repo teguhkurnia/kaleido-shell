@@ -28,6 +28,7 @@ Rectangle {
   property string monitor: Settings.wallpaperMonitor
   property string orientation: Settings.wallpaperOrientation
   property string wallpaperMenu: ""
+  property bool showUtamaAppearance: false
   property bool showMoreMenu: false
   readonly property var orientationOptions: [
     { label: "Semua", value: "all" },
@@ -62,17 +63,19 @@ Rectangle {
     ? "Tidak tersedia"
     : (hub.btAdapter.enabled ? "On" : "Off")
   readonly property var quickTiles: [
-    { id: "silent", label: "silent", icon: "notifications" },
-    { id: "muted", label: "muted", icon: "mic" },
-    { id: "night", label: "night", icon: "dark_mode" },
-    { id: "awake", label: "awake", icon: "coffee" },
-    { id: "power", label: "power", icon: "balance" },
-    { id: "shot", label: "shot", icon: "photo_camera" },
-    { id: "stop", label: "stop", icon: "stop_circle" },
-    { id: "color", label: "color", icon: "colorize" },
-    { id: "clips", label: "clips", icon: "content_paste" },
-    { id: "shuffle", label: "shuffle", icon: "shuffle" }
+    { id: "silent", label: "Senyap", icon: "notifications" },
+    { id: "muted", label: "Mik mati", icon: "mic" },
+    { id: "night", label: "Malam", icon: "dark_mode" },
+    { id: "awake", label: "Terjaga", icon: "coffee" },
+    { id: "power", label: "Seimbang", icon: "balance" },
+    { id: "shot", label: "Tangkap", icon: "photo_camera" },
+    { id: "record", label: "Rekam", icon: "radio_button_checked" },
+    { id: "color", label: "Warna", icon: "edit" },
+    { id: "clips", label: "Klip", icon: "content_paste" },
+    { id: "shuffle", label: "Acak", icon: "shuffle" }
   ]
+  readonly property var modeTiles: quickTiles.slice(0, 5)
+  readonly property var actionTiles: quickTiles.slice(5)
   readonly property var monitorChoices: ["all"].concat((Quickshell.screens ?? []).map(s => s.name))
   property string apiKey: ""
   property string notifSearch: ""
@@ -150,7 +153,9 @@ Rectangle {
   ]
   readonly property string tabTitle: hub.tab === "wallpaper" ? "Wallpaper" : (hub.tab === "sistem" ? "Sistem" : "Utama")
   readonly property var sinkAudio: Pipewire.defaultAudioSink?.audio ?? null
+  readonly property var sourceAudio: Pipewire.defaultAudioSource?.audio ?? null
   readonly property int volumePercent: Math.round((hub.sinkAudio?.volume ?? 0) * 100)
+  readonly property int sourcePercent: Math.round((hub.sourceAudio?.volume ?? 0) * 100)
   readonly property bool hasBattery: UPower.displayDevice.isLaptopBattery
   readonly property int batteryPercent: Math.round((UPower.displayDevice.percentage ?? 0) * 100)
   readonly property int toggleCount: (hub.hasWifi ? 1 : 0) + (hub.hasBluetooth ? 1 : 0)
@@ -159,6 +164,29 @@ Rectangle {
   readonly property string clockDateText: {
     const d = ccClock.date
     return hub.weekdayNames[d.getDay()] + ", " + d.getDate() + " " + hub.monthNames[d.getMonth()] + " " + d.getFullYear()
+  }
+  readonly property string clockDateShort: {
+    const d = ccClock.date
+    return hub.weekdayNames[d.getDay()] + ", " + d.getDate() + " " + hub.monthNames[d.getMonth()]
+  }
+  readonly property var weatherLines: {
+    const raw = String(Weather.text ?? "").trim()
+    const m = raw.match(/^(.*?):\s*(.*?)\s*(-?\d+)°C\s*\(terasa\s*(-?\d+)°C\)$/i)
+    if (m) {
+      const cond = m[2].replace(/\s+shower$/i, "").replace(/^Light rain$/i, "Hujan ringan")
+        .replace(/^Light rain shower$/i, "Hujan ringan").replace(/^Moderate rain$/i, "Hujan sedang")
+        .replace(/^Heavy rain$/i, "Hujan lebat").replace(/^Overcast$/i, "Berawan")
+        .replace(/^Partly cloudy$/i, "Sebagian berawan").replace(/^Cloudy$/i, "Berawan")
+        .replace(/^Sunny$/i, "Cerah").replace(/^Clear$/i, "Cerah")
+      return {
+        locationTemp: m[1] + " • " + m[3] + "°",
+        condition: cond + ", terasa " + m[4] + "°"
+      }
+    }
+    return {
+      locationTemp: raw !== "" ? raw : (Weather.loading ? "Memuat cuaca..." : "Cuaca tidak tersedia"),
+      condition: ""
+    }
   }
   readonly property string statusText: hub.loading
     ? "Memuat wallpaper..."
@@ -245,6 +273,7 @@ Rectangle {
 
   function selectTab(value) {
     hub.wallpaperMenu = ""
+    hub.showUtamaAppearance = false
     hub.showMoreMenu = false
     if (value === "wallpaper") hub.openWallpaperTab()
     else {
@@ -272,6 +301,7 @@ Rectangle {
     hub.tab = "utama"
     hub.notice = ""
     hub.wallpaperMenu = ""
+    hub.showUtamaAppearance = false
     hub.showMoreMenu = false
   }
 
@@ -279,6 +309,7 @@ Rectangle {
     hub.tab = "wallpaper"
     hub.notice = ""
     hub.wallpaperMenu = ""
+    hub.showUtamaAppearance = false
     hub.showMoreMenu = false
     if (hub.source !== "local" && hub.apiKey === "") apiKeyFile.reload()
     if (hub.source === "local") {
@@ -560,8 +591,8 @@ Rectangle {
   function tileLabel(tile) {
     if (!tile) return ""
     if (tile.id === "power")
-      return hub.powerProfile === "performance" ? "performance"
-        : (hub.powerProfile === "power-saver" ? "save" : "balanced")
+      return hub.powerProfile === "performance" ? "Performa"
+        : (hub.powerProfile === "power-saver" ? "Hemat" : "Seimbang")
     return tile.label
   }
 
@@ -573,6 +604,7 @@ Rectangle {
     case "night": return "dark_mode"
     case "power": return hub.powerProfile === "performance" ? "speed"
       : (hub.powerProfile === "power-saver" ? "eco" : "balance")
+    case "record": return Recorder.recording ? "stop_circle" : "radio_button_checked"
     default: return tile.icon
     }
   }
@@ -584,7 +616,7 @@ Rectangle {
     case "muted": return hub.micMuted
     case "night": return NightLight.active
     case "awake": return IdleManager.inhibited
-    case "stop": return Recorder.recording
+    case "record": return Recorder.recording
     case "color": return colorProc.running
     default: return false
     }
@@ -595,7 +627,7 @@ Rectangle {
     switch (tile.id) {
     case "night": return NightLight.available
     case "shot": return hub.shotAvailable
-    case "stop": return Recorder.available
+    case "record": return Recorder.available
     case "color": return hub.colorPickerAvailable
     case "power": return hub.powerProfiles.length > 1
     default: return true
@@ -605,13 +637,13 @@ Rectangle {
   function tileTip(tile) {
     if (!tile) return ""
     const tips = {
-      silent: "Do Not Disturb",
+      silent: "Senyapkan notifikasi (Do Not Disturb)",
       muted: "Bisukan mikrofon",
       night: "Night light",
       awake: "Tetap Terjaga",
       power: "Profil daya: " + (hub.powerProfile || "-"),
       shot: "Screenshot (QuickShell-Shot)",
-      stop: "Hentikan rekaman layar",
+      record: Recorder.recording ? "Hentikan rekaman layar" : "Mulai rekam layar",
       color: "Ambil warna dari layar",
       clips: "Clipboard picker",
       shuffle: "Ganti wallpaper acak"
@@ -634,7 +666,7 @@ Rectangle {
     case "awake": IdleManager.toggleInhibit(); break
     case "power": hub.cyclePowerProfile(); break
     case "shot": hub.openShot("region"); break
-    case "stop": if (Recorder.recording) Recorder.stop(); break
+    case "record": if (Recorder.available) Recorder.toggleFull(); break
     case "color": hub.pickColor(); break
     case "clips": hub.runQuick(["qs", "ipc", "call", "ui", "clipboard"]); break
     case "shuffle": hub.closeModal(); LocalWallpapers.nextSlide(); break
@@ -1111,21 +1143,20 @@ Rectangle {
                   Rectangle {
                     width: parent.width
                     height: 86
-                    radius: 14
+                    radius: 16
                     color: pal.card
                     border.width: 1
                     border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
                     Row {
                       id: clockWeatherRow
-                      anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 14; rightMargin: 14 }
+                      anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 16; rightMargin: 16 }
                       spacing: 12
 
                       Column {
                         id: clockBox
-                        width: Math.min(150, Math.max(96, clockWeatherRow.width * 0.36))
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 2
+                        spacing: 1
 
                         Text {
                           text: Qt.formatDateTime(ccClock.date, "HH:mm")
@@ -1135,71 +1166,89 @@ Rectangle {
                         }
 
                         Text {
-                          text: hub.clockDateText
-                          color: pal.dim
-                          font.pixelSize: 10
+                          text: hub.clockDateShort
+                          color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.78)
+                          font.pixelSize: 11
                         }
-                      }
-
-                      Rectangle {
-                        width: 1
-                        height: 52
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
                       }
 
                       Column {
-                        width: clockWeatherRow.width - clockBox.width - 1 - clockWeatherRow.spacing * 2
+                        width: clockWeatherRow.width - clockBox.width - clockWeatherRow.spacing
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 4
+                        spacing: 3
 
-                        Row {
+                        Text {
                           width: parent.width
-                          spacing: 6
-
-                          Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "cloud"
-                            font.family: "Material Symbols Rounded"
-                            font.pixelSize: 17
-                            color: pal.accent
-                          }
-
-                          Text {
-                            width: parent.width - 23
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: Weather.text !== "" ? Weather.text : (Weather.loading ? "Memuat cuaca..." : "Cuaca tidak tersedia")
-                            color: pal.fg
-                            font.pixelSize: 11
-                            elide: Text.ElideRight
-                          }
+                          horizontalAlignment: Text.AlignRight
+                          text: hub.weatherLines.locationTemp
+                          color: pal.fg
+                          font.pixelSize: 12
+                          elide: Text.ElideRight
                         }
 
                         Text {
-                          visible: Weather.forecast !== ""
+                          visible: hub.weatherLines.condition !== ""
                           width: parent.width
-                          text: Weather.forecast
-                          color: pal.dim
-                          font.pixelSize: 10
+                          horizontalAlignment: Text.AlignRight
+                          text: hub.weatherLines.condition
+                          color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.78)
+                          font.pixelSize: 11
                           elide: Text.ElideRight
                         }
                       }
                     }
                   }
 
+                  Text {
+                    text: "Mode"
+                    color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.72)
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                  }
+
                   Grid {
-                    id: tileGrid
+                    id: modeGrid
                     width: parent.width
                     columns: 5
-                    spacing: 8
+                    spacing: 10
 
                     Repeater {
-                      model: hub.quickTiles
+                      model: hub.modeTiles
 
                       ControlTile {
                         required property var modelData
-                        width: (tileGrid.width - tileGrid.spacing * 4) / 5
-                        height: width + 10
+                        width: (modeGrid.width - modeGrid.spacing * 4) / 5
+                        height: Math.round(width * 0.78)
+                        icon: hub.tileIcon(modelData)
+                        label: hub.tileLabel(modelData)
+                        active: hub.tileActive(modelData)
+                        enabled: hub.tileEnabled(modelData)
+                        tooltip: hub.tileTip(modelData)
+                        onClicked: hub.handleTile(modelData)
+                      }
+                    }
+                  }
+
+                  Text {
+                    text: "Aksi"
+                    color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.72)
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                  }
+
+                  Grid {
+                    id: actionGrid
+                    width: parent.width
+                    columns: 5
+                    spacing: 10
+
+                    Repeater {
+                      model: hub.actionTiles
+
+                      ControlTile {
+                        required property var modelData
+                        width: (actionGrid.width - actionGrid.spacing * 4) / 5
+                        height: Math.round(width * 0.78)
                         icon: hub.tileIcon(modelData)
                         label: hub.tileLabel(modelData)
                         active: hub.tileActive(modelData)
@@ -1240,16 +1289,97 @@ Rectangle {
                     }
                   }
 
-                  ControlSlider {
+                  Rectangle {
                     width: parent.width
-                    leadingIcon: "volume_up"
-                    label: "Volume"
-                    valueText: hub.volumePercent + "%"
-                    value: Math.max(0, Math.min(1, hub.sinkAudio?.volume ?? 0))
-                    enabled: !!hub.sinkAudio
-                    showChevron: true
-                    onSetValue: v => {
-                      if (hub.sinkAudio) hub.sinkAudio.volume = v
+                    height: 90
+                    radius: 16
+                    color: pal.card
+                    border.width: 1
+                    border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+                    Column {
+                      x: 14
+                      y: 10
+                      width: parent.width - 28
+                      spacing: 6
+
+                      AudioLevel {
+                        width: parent.width
+                        icon: "volume_up"
+                        mutedIcon: "volume_off"
+                        muted: !!hub.sinkAudio?.muted
+                        enabled: !!hub.sinkAudio
+                        value: hub.sinkAudio?.volume ?? 0
+                        maxValue: 1
+                        valueText: hub.volumePercent + "%"
+                        onSetValue: v => {
+                          if (hub.sinkAudio) hub.sinkAudio.volume = Math.max(0, Math.min(1, v))
+                        }
+                        onToggleMute: {
+                          if (hub.sinkAudio) hub.sinkAudio.muted = !hub.sinkAudio.muted
+                        }
+                      }
+
+                      AudioLevel {
+                        width: parent.width
+                        icon: "mic"
+                        mutedIcon: "mic_off"
+                        muted: !!hub.sourceAudio?.muted
+                        enabled: !!hub.sourceAudio
+                        value: hub.sourceAudio?.volume ?? 0
+                        maxValue: 1.5
+                        valueText: hub.sourcePercent + "%"
+                        onSetValue: v => {
+                          if (hub.sourceAudio) hub.sourceAudio.volume = Math.max(0, Math.min(1.5, v))
+                        }
+                        onToggleMute: {
+                          if (hub.sourceAudio) hub.sourceAudio.muted = !hub.sourceAudio.muted
+                        }
+                      }
+                    }
+                  }
+
+                  Rectangle {
+                    id: tampilanRow
+                    width: parent.width
+                    height: 48
+                    radius: 16
+                    color: pal.card
+                    border.width: 1
+                    border.color: hub.showUtamaAppearance
+                      ? pal.accent
+                      : Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+                    Text {
+                      anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 16 }
+                      text: "Tampilan"
+                      color: pal.fg
+                      font.pixelSize: 12
+                    }
+
+                    Row {
+                      anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 14 }
+                      spacing: 6
+
+                      Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: hub.appearanceLabel
+                        color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.78)
+                        font.pixelSize: 11
+                      }
+                      Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "chevron_right"
+                        font.family: "Material Symbols Rounded"
+                        font.pixelSize: 18
+                        color: pal.dim
+                      }
+                    }
+
+                    MouseArea {
+                      anchors.fill: parent
+                      cursorShape: Qt.PointingHandCursor
+                      onClicked: hub.showUtamaAppearance = !hub.showUtamaAppearance
                     }
                   }
 
@@ -1267,26 +1397,37 @@ Rectangle {
                 }
 
                 SectionCard {
-                  title: "Notifikasi"
+                  title: ""
 
                   Item {
                     width: parent.width
-                    height: 28
+                    height: 32
 
-                    PanelChip {
+                    Text {
                       anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                      text: "DND otomatis 22:00–07:00"
-                      active: Notifier.dndSchedule
-                      tooltip: "DND otomatis 22:00–07:00: " + (Notifier.dndSchedule ? "Ya" : "Tidak")
-                      onClicked: Notifier.setDndSchedule(!Notifier.dndSchedule)
+                      text: "Notifikasi"
+                      color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.72)
+                      font.pixelSize: 12
+                      font.weight: Font.Medium
                     }
 
-                    IconChip {
+                    Row {
                       anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                      icon: "delete_sweep"
-                      buttonSize: 28
-                      tooltip: "Bersihkan semua notifikasi"
-                      onClicked: Notifier.clearAll()
+                      spacing: 6
+
+                      PanelChip {
+                        text: "DND otomatis 22–07"
+                        active: Notifier.dndSchedule
+                        tooltip: "DND otomatis 22:00–07:00: " + (Notifier.dndSchedule ? "Ya" : "Tidak")
+                        onClicked: Notifier.setDndSchedule(!Notifier.dndSchedule)
+                      }
+
+                      IconChip {
+                        icon: "delete"
+                        buttonSize: 32
+                        tooltip: "Bersihkan semua notifikasi"
+                        onClicked: Notifier.clearAll()
+                      }
                     }
                   }
 
@@ -1309,17 +1450,17 @@ Rectangle {
 
                   Rectangle {
                     width: parent.width
-                    height: 32
-                    radius: 10
+                    height: 40
+                    radius: 14
                     color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
                     border.width: 1
                     border.color: notifSearchInput.activeFocus ? pal.accent : Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
                     TextInput {
                       id: notifSearchInput
-                      anchors { left: parent.left; leftMargin: 10; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                      anchors { left: parent.left; leftMargin: 14; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
                       color: pal.fg
-                      font.pixelSize: 11
+                      font.pixelSize: 12
                       selectionColor: pal.accent
                       selectedTextColor: pal.bg
                       clip: true
@@ -1328,11 +1469,11 @@ Rectangle {
                     }
 
                     Text {
-                      anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+                      anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
                       visible: notifSearchInput.text.length === 0
                       text: "Cari notifikasi..."
                       color: pal.dim
-                      font.pixelSize: 11
+                      font.pixelSize: 12
                     }
                   }
 
@@ -1368,11 +1509,30 @@ Rectangle {
                     }
                   }
 
-                  Text {
+                  Item {
                     visible: hub.notifHistoryFiltered.length === 0 && hub.notifPersistedFiltered.length === 0
-                    text: "Tidak ada notifikasi"
-                    color: pal.dim
-                    font.pixelSize: 11
+                    width: parent.width
+                    height: 540
+
+                    Column {
+                      anchors.centerIn: parent
+                      spacing: 8
+
+                      Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: "notifications_none"
+                        font.family: "Material Symbols Rounded"
+                        font.pixelSize: 24
+                        color: pal.dim
+                      }
+
+                      Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: "Tidak ada notifikasi"
+                        color: pal.dim
+                        font.pixelSize: 11
+                      }
+                    }
                   }
 
                   Repeater {
@@ -1398,6 +1558,59 @@ Rectangle {
                   }
                 }
 
+              }
+            }
+
+            MouseArea {
+              visible: hub.showUtamaAppearance
+              anchors.fill: parent
+              z: 90
+              onClicked: hub.showUtamaAppearance = false
+            }
+
+            Rectangle {
+              id: utamaAppearanceCard
+              visible: hub.showUtamaAppearance
+              readonly property point sourcePos: {
+                let p = tampilanRow
+                while (p && p !== homeTab) {
+                  p.x
+                  p.y
+                  p = p.parent
+                }
+                homeFlick.contentY
+                return tampilanRow.mapToItem(homeTab, 0, 0)
+              }
+              width: Math.min(homeTab.width, 340)
+              height: Math.min(340, utamaAppearanceCol.implicitHeight + 24)
+              x: Math.max(0, Math.min(homeTab.width - width, sourcePos.x))
+              y: Math.max(0, Math.min(homeTab.height - height, sourcePos.y + tampilanRow.height + 6))
+              radius: 14
+              color: pal.card
+              border.width: 1
+              border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.14)
+              z: 95
+
+              MouseArea {
+                anchors.fill: parent
+                onPressed: mouse.accepted = true
+              }
+
+              Flickable {
+                anchors.fill: parent
+                contentWidth: width
+                contentHeight: utamaAppearanceCol.implicitHeight + 24
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+
+                AppearanceControls {
+                  id: utamaAppearanceCol
+                  x: 12
+                  y: 12
+                  width: utamaAppearanceCard.width - 24
+                  pal: hub.pal
+                  hub: hub
+                }
               }
             }
           }
@@ -1806,140 +2019,13 @@ Rectangle {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
 
-                Column {
+                AppearanceControls {
                   id: appearanceCol
                   x: 12
                   y: 12
                   width: appearancePanel.width - 24
-                  spacing: 8
-
-                  Flow {
-                    width: parent.width
-                    spacing: 6
-
-                    Repeater {
-                      model: hub.modes
-                      IconChip {
-                        required property var modelData
-                        icon: modelData.icon
-                        active: pal.matugenMode === modelData.value
-                        tooltip: "Mode palette: " + modelData.label
-                        onClicked: hub.setMode(modelData.value)
-                      }
-                    }
-
-                    PanelChip {
-                      text: "Jadwal 06:00–18:00"
-                      active: pal.autoThemeSchedule
-                      tooltip: "Jadwal tema otomatis: " + (pal.autoThemeSchedule ? "Ya" : "Tidak")
-                      onClicked: hub.toggleThemeSchedule()
-                    }
-                  }
-
-                  Flow {
-                    width: parent.width
-                    spacing: 6
-
-                    Repeater {
-                      model: hub.schemes
-                      PanelChip {
-                        required property var modelData
-                        text: modelData.label
-                        active: pal.matugenType === modelData.value
-                        onClicked: hub.setScheme(modelData.value)
-                      }
-                    }
-                  }
-
-                  Rectangle {
-                    id: autoWallButton
-                    width: parent.width
-                    height: 36
-                    radius: 18
-                    color: pal.autoWallpaperPalette
-                      ? pal.accent
-                      : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
-                    border.width: pal.autoWallpaperPalette ? 0 : 1
-                    border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
-
-                    Text {
-                      anchors.centerIn: parent
-                      text: "Ikuti wallpaper"
-                      color: pal.autoWallpaperPalette ? pal.bg : pal.fg
-                      font.pixelSize: 12
-                      font.weight: Font.DemiBold
-                    }
-
-                    MouseArea {
-                      anchors.fill: parent
-                      hoverEnabled: true
-                      cursorShape: Qt.PointingHandCursor
-                      onClicked: hub.toggleAuto()
-                    }
-                  }
-
-                  Text {
-                    visible: (Settings.colorHistory ?? []).length > 0
-                    text: "Warna terakhir"
-                    color: pal.dim
-                    font.pixelSize: 10
-                  }
-
-                  Flow {
-                    visible: (Settings.colorHistory ?? []).length > 0
-                    width: parent.width
-                    spacing: 6
-
-                    Repeater {
-                      model: Settings.colorHistory ?? []
-
-                      Rectangle {
-                        id: colorSwatch
-                        required property string modelData
-                        width: swatchRow.implicitWidth + 18
-                        height: 26
-                        radius: 13
-                        color: swatchMouse.containsMouse
-                          ? Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
-                          : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
-                        border.width: 1
-                        border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
-
-                        Row {
-                          id: swatchRow
-                          anchors.centerIn: parent
-                          spacing: 6
-
-                          Rectangle {
-                            width: 14; height: 14; radius: 7
-                            color: colorSwatch.modelData
-                            border.width: 1
-                            border.color: Qt.rgba(1, 1, 1, 0.25)
-                          }
-
-                          Text {
-                            text: colorSwatch.modelData
-                            color: pal.fg
-                            font.pixelSize: 10
-                          }
-                        }
-
-                        MouseArea {
-                          id: swatchMouse
-                          anchors.fill: parent
-                          hoverEnabled: true
-                          cursorShape: Qt.PointingHandCursor
-                          onClicked: hub.copyColor(colorSwatch.modelData)
-                        }
-
-                        HoverTip {
-                          anchorItem: colorSwatch
-                          text: "Salin " + colorSwatch.modelData
-                          visible: swatchMouse.containsMouse
-                        }
-                      }
-                    }
-                  }
+                  pal: hub.pal
+                  hub: hub
                 }
               }
             }
