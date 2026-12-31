@@ -4,6 +4,7 @@ import QtQuick
 
 Item {
   id: root
+  property var pal: Theme.resolvePalette(parent)
   required property var barWindow
 
   property bool open: false
@@ -152,13 +153,14 @@ Item {
 
       Rectangle {
         id: card
-        anchors { top: parent.top; horizontalCenter: parent.horizontalCenter; topMargin: Theme.barHeight + 10 }
+        property var pal: root.pal
+        anchors { top: parent.top; horizontalCenter: parent.horizontalCenter; topMargin: pal.barHeight + 10 }
         width: 360
         height: contentCol.implicitHeight + 28
         radius: 18
-        color: Theme.bg
+        color: pal.bg
         border.width: 1
-        border.color: Theme.card
+        border.color: pal.card
 
         // Cegah klik pada kartu menutup kalender
         MouseArea { anchors.fill: parent }
@@ -176,14 +178,14 @@ Item {
             Rectangle {
               width: 28; height: 28; radius: 14
               anchors.verticalCenter: parent.verticalCenter
-              color: prevMouse.containsMouse ? Theme.accent : Theme.card
+              color: prevMouse.containsMouse ? pal.accent : pal.card
 
               Text {
                 anchors.centerIn: parent
                 text: "chevron_left"
                 font.family: "Material Symbols Rounded"
                 font.pixelSize: 18
-                color: prevMouse.containsMouse ? Theme.bg : Theme.accent
+                color: prevMouse.containsMouse ? pal.bg : pal.accent
               }
               MouseArea {
                 id: prevMouse
@@ -201,7 +203,7 @@ Item {
               Text {
                 anchors.centerIn: parent
                 text: root.bulan[root.viewMonth] + " " + root.viewYear
-                color: Theme.fg
+                color: pal.fg
                 font.pixelSize: 14
                 font.weight: Font.DemiBold
               }
@@ -210,14 +212,14 @@ Item {
             Rectangle {
               width: 28; height: 28; radius: 14
               anchors.verticalCenter: parent.verticalCenter
-              color: nextMouse.containsMouse ? Theme.accent : Theme.card
+              color: nextMouse.containsMouse ? pal.accent : pal.card
 
               Text {
                 anchors.centerIn: parent
                 text: "chevron_right"
                 font.family: "Material Symbols Rounded"
                 font.pixelSize: 18
-                color: nextMouse.containsMouse ? Theme.bg : Theme.accent
+                color: nextMouse.containsMouse ? pal.bg : pal.accent
               }
               MouseArea {
                 id: nextMouse
@@ -239,14 +241,14 @@ Item {
               text: "cloud"
               font.family: "Material Symbols Rounded"
               font.pixelSize: 16
-              color: Theme.accent
+              color: pal.accent
             }
 
             Text {
               width: parent.width - 22
               anchors.verticalCenter: parent.verticalCenter
               text: Weather.text
-              color: Theme.dim
+              color: pal.dim
               font.pixelSize: 10
               elide: Text.ElideRight
             }
@@ -266,7 +268,7 @@ Item {
                 Text {
                   anchors.centerIn: parent
                   text: modelData
-                  color: Theme.dim
+                  color: pal.dim
                   font.pixelSize: 10
                 }
               }
@@ -295,19 +297,19 @@ Item {
                   height: 28
                   radius: 10
                   color: dayCell.modelData.isToday
-                    ? Theme.accent
+                    ? pal.accent
                     : (dayCell.modelData.isSelected
-                      ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.24)
+                      ? Qt.rgba(pal.accent.r, pal.accent.g, pal.accent.b, 0.24)
                       : "transparent")
                   border.width: dayCell.modelData.isSelected && !dayCell.modelData.isToday ? 1 : 0
-                  border.color: Theme.accent
+                  border.color: pal.accent
 
                   Text {
                     anchors.centerIn: parent
                     text: dayCell.modelData.day
                     color: dayCell.modelData.isToday
-                      ? Theme.bg
-                      : (dayCell.modelData.inMonth ? Theme.fg : Theme.dim)
+                      ? pal.bg
+                      : (dayCell.modelData.inMonth ? pal.fg : pal.dim)
                     font.pixelSize: 12
                     font.weight: dayCell.modelData.isToday || dayCell.modelData.isSelected ? Font.DemiBold : Font.Normal
                   }
@@ -329,14 +331,14 @@ Item {
             Text {
               anchors.verticalCenter: parent.verticalCenter
               text: "Hari ini: " + Qt.formatDateTime(clock.date, "dd/MM/yyyy")
-              color: Theme.dim
+              color: pal.dim
               font.pixelSize: 10
             }
 
             Text {
               anchors { right: parent.right; verticalCenter: parent.verticalCenter }
               text: "Bulan ini"
-              color: todayMouse.containsMouse ? Theme.accent : Theme.dim
+              color: todayMouse.containsMouse ? pal.accent : pal.dim
               font.pixelSize: 10
 
               MouseArea {
@@ -349,11 +351,11 @@ Item {
             }
           }
 
-          Rectangle { width: parent.width; height: 1; color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08) }
+          Rectangle { width: parent.width; height: 1; color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08) }
 
           Text {
             text: "Pengingat • " + (root.selectedDate !== "" ? root.selectedDate.split("-").reverse().join("/") : Qt.formatDateTime(clock.date, "dd/MM/yyyy"))
-            color: Theme.fg
+            color: pal.fg
             font.pixelSize: 11
             font.weight: Font.DemiBold
           }
@@ -366,20 +368,20 @@ Item {
               width: 58
               height: 30
               radius: 10
-              color: Qt.rgba(Theme.card.r, Theme.card.g, Theme.card.b, 0.7)
+              color: Qt.rgba(pal.card.r, pal.card.g, pal.card.b, 0.7)
               border.width: 1
-              border.color: remTimeInput.activeFocus ? Theme.accent : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
+              border.color: remTimeInput.activeFocus ? pal.accent : Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
 
               TextInput {
                 id: remTimeInput
                 anchors.fill: parent
                 horizontalAlignment: TextInput.AlignHCenter
                 verticalAlignment: TextInput.AlignVCenter
-                color: Theme.fg
+                color: pal.fg
                 font.pixelSize: 11
                 maximumLength: 5
-                selectionColor: Theme.accent
-                selectedTextColor: Theme.bg
+                selectionColor: pal.accent
+                selectedTextColor: pal.bg
                 onTextChanged: if (root.remError !== "") root.remError = ""
                 onAccepted: remTitleInput.forceActiveFocus()
 
@@ -387,7 +389,7 @@ Item {
                   anchors.centerIn: parent
                   visible: remTimeInput.text.length === 0
                   text: "HH:MM"
-                  color: Theme.dim
+                  color: pal.dim
                   font.pixelSize: 11
                 }
               }
@@ -397,17 +399,17 @@ Item {
               width: parent.width - 58 - 30 - 12
               height: 30
               radius: 10
-              color: Qt.rgba(Theme.card.r, Theme.card.g, Theme.card.b, 0.7)
+              color: Qt.rgba(pal.card.r, pal.card.g, pal.card.b, 0.7)
               border.width: 1
-              border.color: remTitleInput.activeFocus ? Theme.accent : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
+              border.color: remTitleInput.activeFocus ? pal.accent : Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
 
               TextInput {
                 id: remTitleInput
                 anchors { left: parent.left; leftMargin: 10; right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                color: Theme.fg
+                color: pal.fg
                 font.pixelSize: 11
-                selectionColor: Theme.accent
-                selectedTextColor: Theme.bg
+                selectionColor: pal.accent
+                selectedTextColor: pal.bg
                 clip: true
                 onTextChanged: if (root.remError !== "") root.remError = ""
                 onAccepted: root.addReminderFromUI()
@@ -416,7 +418,7 @@ Item {
                   anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                   visible: remTitleInput.text.length === 0
                   text: "Nama pengingat..."
-                  color: Theme.dim
+                  color: pal.dim
                   font.pixelSize: 11
                 }
               }
@@ -454,7 +456,7 @@ Item {
                   anchors.verticalCenter: parent.verticalCenter
                   width: 84
                   text: String(modelData.date ?? "").slice(5).replace("-", "/") + " " + String(modelData.time ?? "")
-                  color: Theme.accent
+                  color: pal.accent
                   font.pixelSize: 10
                 }
 
@@ -462,7 +464,7 @@ Item {
                   anchors.verticalCenter: parent.verticalCenter
                   width: parent.width - 84 - 24 - 12
                   text: String(modelData.title ?? "")
-                  color: Theme.fg
+                  color: pal.fg
                   font.pixelSize: 11
                   elide: Text.ElideRight
                 }
@@ -484,7 +486,7 @@ Item {
             Text {
               anchors.verticalCenter: parent.verticalCenter
               text: "Timer"
-              color: Theme.dim
+              color: pal.dim
               font.pixelSize: 10
             }
 
@@ -508,7 +510,7 @@ Item {
               visible: Reminders.timerActive
               anchors.verticalCenter: parent.verticalCenter
               text: Reminders.remainingText
-              color: Theme.accent
+              color: pal.accent
               font.pixelSize: 12
               font.weight: Font.DemiBold
             }

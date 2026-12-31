@@ -19,7 +19,7 @@ Pill {
 
       anchors.verticalCenter: parent.verticalCenter
       width: 24; height: 24; radius: 12
-      color: ws?.active ? Theme.accent : "transparent"
+      color: ws?.active ? pal.accent : "transparent"
 
       IconImage {
         anchors.centerIn: parent
@@ -33,11 +33,11 @@ Pill {
         anchors.centerIn: parent
         visible: parent.appId === ""
         width: 6; height: 6; radius: 3
-        color: parent.ws?.active ? Theme.bg : Theme.dim
+        color: parent.ws?.active ? pal.bg : pal.dim
       }
       MouseArea {
         anchors.fill: parent
-        onClicked: Hyprland.dispatch(Theme.luaConfig
+        onClicked: Hyprland.dispatch(pal.luaConfig
           ? `hl.dsp.focus({ workspace = ${parent.wsId} })`
           : `workspace ${parent.wsId}`)
       }

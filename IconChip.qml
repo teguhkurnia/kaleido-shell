@@ -4,6 +4,7 @@ import QtQuick
 // Tombol ikon dengan tooltip (prioritas ikon di Pusat Kontrol)
 Rectangle {
   id: chip
+  property var pal: Theme.resolvePalette(parent)
   property string icon: ""
   property string tooltip: ""
   property bool active: false
@@ -16,19 +17,19 @@ Rectangle {
   radius: buttonSize / 2
   opacity: enabled ? 1 : 0.45
   color: active
-    ? Theme.accent
+    ? pal.accent
     : (mouse.containsMouse && enabled
-      ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.10)
-      : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55))
+      ? Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
+      : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55))
   border.width: active ? 0 : 1
-  border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.06)
+  border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
   Text {
     anchors.centerIn: parent
     text: chip.icon
     font.family: "Material Symbols Rounded"
     font.pixelSize: Math.round(chip.buttonSize * 0.56)
-    color: chip.active ? Theme.bg : Theme.fg
+    color: chip.active ? pal.bg : pal.fg
   }
 
   HoverTip {

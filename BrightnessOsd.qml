@@ -5,6 +5,7 @@ import QtQuick
 
 PanelWindow {
   id: osd
+  property var pal: Theme
   property bool showing: false
   property bool ready: false
   readonly property int percent: Osd.brightness
@@ -47,9 +48,9 @@ PanelWindow {
     id: card
     anchors.fill: parent
     radius: 26
-    color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.90)
+    color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.90)
     border.width: 1
-    border.color: Theme.card
+    border.color: pal.card
     opacity: osd.showing ? 1 : 0
     scale: osd.showing ? 1 : 0.94
 
@@ -64,7 +65,7 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         font.family: "Material Symbols Rounded"
         font.pixelSize: 68
-        color: osd.percent <= 10 ? Theme.dim : Theme.accent
+        color: osd.percent <= 10 ? pal.dim : pal.accent
         text: osd.percent <= 30 ? "brightness_low" : (osd.percent <= 70 ? "brightness_6" : "brightness_high")
       }
 
@@ -73,7 +74,7 @@ PanelWindow {
         text: osd.percent + "%"
         font.pixelSize: 13
         font.weight: Font.Medium
-        color: osd.percent <= 10 ? Theme.dim : Theme.fg
+        color: osd.percent <= 10 ? pal.dim : pal.fg
       }
 
       Row {
@@ -88,7 +89,7 @@ PanelWindow {
             width: 6
             height: 7
             radius: 2
-            color: index < osd.filledSegments ? Theme.accent : Theme.card
+            color: index < osd.filledSegments ? pal.accent : pal.card
           }
         }
       }

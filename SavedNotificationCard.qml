@@ -4,8 +4,9 @@ import QtQuick
 // Kartu riwayat notifikasi tersimpan (tidak dapat diberi aksi)
 Rectangle {
   id: card
+  property var pal: Theme.resolvePalette(parent)
   required property var record
-  property color cardColor: Theme.card
+  property color cardColor: pal.card
 
   readonly property string iconSource: {
     const img = String(card.record?.image ?? "")
@@ -30,7 +31,7 @@ Rectangle {
   radius: 14
   color: cardColor
   border.width: 1
-  border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
+  border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
   opacity: 0.85
 
   Column {
@@ -44,7 +45,7 @@ Rectangle {
 
       Rectangle {
         width: 28; height: 28; radius: 8
-        color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.45)
+        color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.45)
 
         Image {
           id: appIcon
@@ -63,7 +64,7 @@ Rectangle {
           text: "notifications"
           font.family: "Material Symbols Rounded"
           font.pixelSize: 16
-          color: Theme.accent
+          color: pal.accent
         }
       }
 
@@ -75,7 +76,7 @@ Rectangle {
           width: parent.width
           visible: text !== ""
           text: (card.record?.appName ?? "") + (card.timeText !== "" ? " • " + card.timeText : "")
-          color: Theme.dim
+          color: pal.dim
           font.pixelSize: 10
           elide: Text.ElideRight
         }
@@ -83,7 +84,7 @@ Rectangle {
         Text {
           width: parent.width
           text: card.record?.summary ?? ""
-          color: Theme.fg
+          color: pal.fg
           font.pixelSize: 12
           font.weight: Font.DemiBold
           wrapMode: Text.Wrap
@@ -95,7 +96,7 @@ Rectangle {
           width: parent.width
           visible: text !== ""
           text: card.record?.body ?? ""
-          color: Theme.fg
+          color: pal.fg
           font.pixelSize: 10
           wrapMode: Text.Wrap
           maximumLineCount: 3
@@ -106,14 +107,14 @@ Rectangle {
       Rectangle {
         id: closeBtn
         width: 22; height: 22; radius: 11
-        color: closeMouse.containsMouse ? Theme.dim : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.45)
+        color: closeMouse.containsMouse ? pal.dim : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.45)
 
         Text {
           anchors.centerIn: parent
           text: "close"
           font.family: "Material Symbols Rounded"
           font.pixelSize: 13
-          color: closeMouse.containsMouse ? Theme.bg : Theme.accent
+          color: closeMouse.containsMouse ? pal.bg : pal.accent
         }
 
         MouseArea {

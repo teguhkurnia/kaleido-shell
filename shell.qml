@@ -12,13 +12,16 @@ ShellRoot {
       id: scope
       required property var modelData
 
-      Bar { screen: scope.modelData }
-      DesktopClock { screen: scope.modelData }
-      VolumeOsd { screen: scope.modelData }
-      BrightnessOsd { screen: scope.modelData }
+      ScreenPalette { id: screenPalette; screenName: scope.modelData.name }
+
+      Bar { screen: scope.modelData; pal: screenPalette }
+      DesktopClock { screen: scope.modelData; pal: screenPalette }
+      VolumeOsd { screen: scope.modelData; pal: screenPalette }
+      BrightnessOsd { screen: scope.modelData; pal: screenPalette }
       DimOverlay { screen: scope.modelData }
-      NotificationPopups { screen: scope.modelData }
-      Launcher { screen: scope.modelData }
+      NotificationPopups { screen: scope.modelData; pal: screenPalette }
+      Launcher { screen: scope.modelData; pal: screenPalette }
     }
   }
 }
+

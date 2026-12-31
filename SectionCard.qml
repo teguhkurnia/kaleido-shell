@@ -4,6 +4,7 @@ import QtQuick
 // Kartu seksi ala Pusat Kontrol baru: judul kecil di atas kartu
 Item {
   id: root
+  property var pal: Theme.resolvePalette(parent)
   property string title: ""
   default property alias content: inner.data
   property int cardPadding: 12
@@ -16,7 +17,7 @@ Item {
     id: titleText
     visible: root.title !== ""
     text: root.title
-    color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.72)
+    color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.72)
     font.pixelSize: 12
     font.weight: Font.Medium
   }
@@ -28,9 +29,9 @@ Item {
     width: parent.width
     height: inner.implicitHeight + root.cardPadding * 2
     radius: 14
-    color: Theme.card
+    color: pal.card
     border.width: 1
-    border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.06)
+    border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
     Column {
       id: inner

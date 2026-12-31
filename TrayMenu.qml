@@ -4,6 +4,7 @@ import QtQuick
 // Popup menu kustom untuk system tray (tanpa perlu mode QApplication)
 PopupWindow {
   id: popup
+  property var pal: Theme.resolvePalette(anchorItem)
   property Item anchorItem
   property var trayMenuHandle
 
@@ -24,9 +25,9 @@ PopupWindow {
   Rectangle {
     anchors.fill: parent
     radius: 12
-    color: Theme.card
+    color: pal.card
     border.width: 1
-    border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.12)
+    border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.12)
     focus: true
 
     Keys.onEscapePressed: popup.visible = false
@@ -50,6 +51,7 @@ PopupWindow {
 
           TrayMenuItem {
             id: ti
+            pal: popup.pal
             width: parent.width
             entry: entryWrap.modelData
             menuRoot: popup

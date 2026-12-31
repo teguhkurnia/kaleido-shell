@@ -3,6 +3,7 @@ import Quickshell.Wayland
 import QtQuick
 
 PanelWindow {
+  property var pal: Theme
   WlrLayershell.layer: WlrLayer.Bottom
   anchors { right: true; top: true }
   margins { right: 120; top: 180 }
@@ -20,13 +21,13 @@ PanelWindow {
       horizontalAlignment: Text.AlignHCenter
       lineHeight: 0.85
       font.pixelSize: 110
-      color: Theme.accent
+      color: pal.accent
     }
     Text {
       anchors.horizontalCenter: parent.horizontalCenter
       text: Qt.formatDateTime(clock.date, "ddd, dd/MM")
       font.pixelSize: 18
-      color: Theme.accent
+      color: pal.accent
     }
   }
 }

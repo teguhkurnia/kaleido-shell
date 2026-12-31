@@ -8,6 +8,7 @@ import QtQuick
 
 Rectangle {
   id: hub
+  property var pal: Theme.resolvePalette(parent)
   required property var barWindow
   property bool open: false
   property string tab: "utama"
@@ -475,12 +476,12 @@ Rectangle {
   width: 30
   height: 30
   radius: 15
-  color: hub.open || btnMouse.containsMouse ? Theme.accent : Theme.card
+  color: hub.open || btnMouse.containsMouse ? pal.accent : pal.card
 
   BarIcon {
     anchors.centerIn: parent
     text: "auto_awesome"
-    color: hub.open || btnMouse.containsMouse ? Theme.bg : Theme.accent
+    color: hub.open || btnMouse.containsMouse ? pal.bg : pal.accent
   }
 
   MouseArea {
@@ -500,7 +501,7 @@ Rectangle {
     WlrLayershell.keyboardFocus: hub.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     exclusiveZone: -1
     anchors { top: true; bottom: true; left: true; right: true }
-    margins { top: Theme.barHeight }
+    margins { top: pal.barHeight }
     color: "transparent"
 
     onVisibleChanged: {
@@ -509,6 +510,7 @@ Rectangle {
 
     Rectangle {
       id: backdrop
+      property var pal: hub.pal
       anchors.fill: parent
       color: Qt.rgba(0, 0, 0, 0.45)
       focus: true
@@ -525,17 +527,17 @@ Rectangle {
 
         Canvas {
           required property int index
-          readonly property color fillColor: Theme.bg
+          readonly property color fillColor: pal.bg
           onFillColorChanged: requestPaint()
           x: index === 0 ? 0 : parent.width - width
           y: 0
-          width: Theme.corner; height: Theme.corner
+          width: pal.corner; height: pal.corner
           onPaint: {
             const c = getContext("2d")
             const r = width
             c.reset()
             if (index === 1) { c.translate(r, 0); c.scale(-1, 1) }
-            c.fillStyle = Theme.bg
+            c.fillStyle = pal.bg
             c.beginPath()
             c.moveTo(0, 0)
             c.lineTo(r, 0)
@@ -555,9 +557,9 @@ Rectangle {
         }
         width: parent.width * 0.30
         radius: 20
-        color: Theme.bg
+        color: pal.bg
         border.width: 1
-        border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
+        border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
 
         MouseArea { anchors.fill: parent }
 
@@ -578,19 +580,19 @@ Rectangle {
               height: 36
               radius: 10
               color: hub.tab === modelData.value
-                ? Theme.accent
+                ? pal.accent
                 : (tabMouse.containsMouse
-                  ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.10)
-                  : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55))
+                  ? Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
+                  : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55))
               border.width: hub.tab === modelData.value ? 0 : 1
-              border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.06)
+              border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
               Text {
                 anchors.centerIn: parent
                 text: tabBtn.modelData.icon
                 font.family: "Material Symbols Rounded"
                 font.pixelSize: 19
-                color: hub.tab === tabBtn.modelData.value ? Theme.bg : Theme.fg
+                color: hub.tab === tabBtn.modelData.value ? pal.bg : pal.fg
               }
 
               MouseArea {
@@ -618,7 +620,7 @@ Rectangle {
           Text {
             anchors.verticalCenter: parent.verticalCenter
             text: hub.tabTitle
-            color: Theme.fg
+            color: pal.fg
             font.pixelSize: 18
             font.weight: Font.DemiBold
           }
@@ -721,7 +723,7 @@ Rectangle {
                       anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                       visible: hub.hasBattery
                       text: "Baterai " + hub.batteryPercent + "%"
-                      color: Theme.dim
+                      color: pal.dim
                       font.pixelSize: 11
                     }
                   }
@@ -734,11 +736,11 @@ Rectangle {
                       width: parent.width
                       spacing: 6
 
-                      Text { text: "Volume"; color: Theme.dim; font.pixelSize: 10 }
+                      Text { text: "Volume"; color: pal.dim; font.pixelSize: 10 }
                       Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: hub.volumePercent + "%"
-                        color: Theme.dim
+                        color: pal.dim
                         font.pixelSize: 10
                       }
                     }
@@ -753,25 +755,25 @@ Rectangle {
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                         height: 6
                         radius: 3
-                        color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.10)
+                        color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
 
                         Rectangle {
                           width: parent.width * Math.max(0, Math.min(1, (hub.sinkAudio?.volume ?? 0)))
                           height: parent.height
                           radius: 3
-                          color: Theme.accent
+                          color: pal.accent
                         }
                       }
 
                       Rectangle {
                         width: 12; height: 12; radius: 6
-                        color: Theme.accent
+                        color: pal.accent
                         visible: false
                       }
 
                       Rectangle {
                         width: 12; height: 12; radius: 6
-                        color: Theme.accent
+                        color: pal.accent
                         x: Math.max(0, Math.min(volTrack.width - width, volTrack.width * Math.max(0, Math.min(1, (hub.sinkAudio?.volume ?? 0))) - width / 2))
                         anchors.verticalCenter: parent.verticalCenter
                       }
@@ -833,7 +835,7 @@ Rectangle {
                   Text {
                     visible: Notifier.history.length === 0 && Notifier.persistedOnly.length === 0
                     text: "Tidak ada notifikasi"
-                    color: Theme.dim
+                    color: pal.dim
                     font.pixelSize: 11
                   }
 
@@ -843,7 +845,7 @@ Rectangle {
                     NotificationCard {
                       required property var modelData
                       notification: modelData
-                      cardColor: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.62)
+                      cardColor: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.62)
                       width: parent.width
                     }
                   }
@@ -854,7 +856,7 @@ Rectangle {
                     SavedNotificationCard {
                       required property var modelData
                       record: modelData
-                      cardColor: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.45)
+                      cardColor: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.45)
                       width: parent.width
                     }
                   }
@@ -872,7 +874,7 @@ Rectangle {
                       IconChip {
                         required property var modelData
                         icon: modelData.icon
-                        active: Theme.matugenMode === modelData.value
+                        active: pal.matugenMode === modelData.value
                         tooltip: "Mode palette: " + modelData.label
                         onClicked: hub.setMode(modelData.value)
                       }
@@ -880,8 +882,8 @@ Rectangle {
 
                     PanelChip {
                       text: "Jadwal 06:00–18:00"
-                      active: Theme.autoThemeSchedule
-                      tooltip: "Jadwal tema otomatis: " + (Theme.autoThemeSchedule ? "Ya" : "Tidak")
+                      active: pal.autoThemeSchedule
+                      tooltip: "Jadwal tema otomatis: " + (pal.autoThemeSchedule ? "Ya" : "Tidak")
                       onClicked: hub.toggleThemeSchedule()
                     }
                   }
@@ -895,7 +897,7 @@ Rectangle {
                       PanelChip {
                         required property var modelData
                         text: modelData.label
-                        active: Theme.matugenType === modelData.value
+                        active: pal.matugenType === modelData.value
                         onClicked: hub.setScheme(modelData.value)
                       }
                     }
@@ -906,16 +908,16 @@ Rectangle {
                     width: parent.width
                     height: 36
                     radius: 18
-                    color: Theme.autoWallpaperPalette
-                      ? Theme.accent
-                      : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55)
-                    border.width: Theme.autoWallpaperPalette ? 0 : 1
-                    border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
+                    color: pal.autoWallpaperPalette
+                      ? pal.accent
+                      : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
+                    border.width: pal.autoWallpaperPalette ? 0 : 1
+                    border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
 
                     Text {
                       anchors.centerIn: parent
                       text: "Ikuti wallpaper"
-                      color: Theme.autoWallpaperPalette ? Theme.bg : Theme.fg
+                      color: pal.autoWallpaperPalette ? pal.bg : pal.fg
                       font.pixelSize: 12
                       font.weight: Font.DemiBold
                     }
@@ -931,7 +933,7 @@ Rectangle {
                   Text {
                     visible: (Settings.colorHistory ?? []).length > 0
                     text: "Warna terakhir"
-                    color: Theme.dim
+                    color: pal.dim
                     font.pixelSize: 10
                   }
 
@@ -950,10 +952,10 @@ Rectangle {
                         height: 26
                         radius: 13
                         color: swatchMouse.containsMouse
-                          ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.10)
-                          : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55)
+                          ? Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
+                          : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
                         border.width: 1
-                        border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.06)
+                        border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
                         Row {
                           id: swatchRow
@@ -969,7 +971,7 @@ Rectangle {
 
                           Text {
                             text: colorSwatch.modelData
-                            color: Theme.fg
+                            color: pal.fg
                             font.pixelSize: 10
                           }
                         }
@@ -1024,7 +1026,7 @@ Rectangle {
                   }
                 }
 
-                Text { text: "Monitor"; color: Theme.dim; font.pixelSize: 10 }
+                Text { text: "Monitor"; color: pal.dim; font.pixelSize: 10 }
 
                 Flow {
                   width: parent.width
@@ -1045,17 +1047,17 @@ Rectangle {
                   width: parent.width
                   height: 34
                   radius: 10
-                  color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55)
+                  color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
                   border.width: 1
-                  border.color: queryInput.activeFocus ? Theme.accent : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.06)
+                  border.color: queryInput.activeFocus ? pal.accent : Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
 
                   TextInput {
                     id: queryInput
                     anchors { left: parent.left; leftMargin: 12; right: parent.right; rightMargin: 42; verticalCenter: parent.verticalCenter }
-                    color: Theme.fg
+                    color: pal.fg
                     font.pixelSize: 12
-                    selectionColor: Theme.accent
-                    selectedTextColor: Theme.bg
+                    selectionColor: pal.accent
+                    selectedTextColor: pal.bg
                     clip: true
                     onAccepted: hub.search(queryInput.text)
                     Keys.onEscapePressed: hub.closeModal()
@@ -1065,7 +1067,7 @@ Rectangle {
                     anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
                     visible: queryInput.text.length === 0
                     text: "Cari wallpaper..."
-                    color: Theme.dim
+                    color: pal.dim
                     font.pixelSize: 12
                   }
 
@@ -1100,7 +1102,7 @@ Rectangle {
                   }
                 }
 
-                Text { text: "Orientasi"; color: Theme.dim; font.pixelSize: 10 }
+                Text { text: "Orientasi"; color: pal.dim; font.pixelSize: 10 }
 
                 Flow {
                   width: parent.width
@@ -1124,7 +1126,7 @@ Rectangle {
               anchors { top: wpTop.bottom; left: parent.left; right: parent.right; topMargin: 6 }
               height: 14
               text: hub.statusText
-              color: Theme.dim
+              color: pal.dim
               font.pixelSize: 10
               elide: Text.ElideRight
             }
@@ -1161,7 +1163,7 @@ Rectangle {
               anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
               height: 16
               text: "Cache online 10 menit • Alpha Coders memerlukan API key"
-              color: Theme.dim
+              color: pal.dim
               font.pixelSize: 10
               elide: Text.ElideRight
             }
@@ -1232,7 +1234,7 @@ Rectangle {
                   width: wallpaperGrid.colWidth
                   height: modelData.height ?? 160
                   radius: 12
-                  color: Theme.card
+                  color: pal.card
                   clip: true
 
                   Image {
@@ -1250,14 +1252,14 @@ Rectangle {
                     color: "transparent"
                     border.width: hub.appliedId === tile.item.id ? 2 : 1
                     border.color: hub.appliedId === tile.item.id
-                      ? Theme.accent
-                      : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
+                      ? pal.accent
+                      : Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
                   }
 
                   Rectangle {
                     visible: hub.applyingId === tile.item.id
                     anchors.fill: parent
-                    color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.7)
+                    color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.7)
 
                     Row {
                       anchors.centerIn: parent
@@ -1267,11 +1269,11 @@ Rectangle {
                         text: "progress_activity"
                         font.family: "Material Symbols Rounded"
                         font.pixelSize: 16
-                        color: Theme.accent
+                        color: pal.accent
                       }
                       Text {
                         text: "Menerapkan..."
-                        color: Theme.fg
+                        color: pal.fg
                         font.pixelSize: 11
                       }
                     }
@@ -1301,7 +1303,7 @@ Rectangle {
               anchors.centerIn: wallpaperGrid
               visible: hub.loading
               text: "Memuat wallpaper..."
-              color: Theme.dim
+              color: pal.dim
               font.pixelSize: 11
             }
           }

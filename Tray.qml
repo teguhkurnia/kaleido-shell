@@ -4,6 +4,7 @@ import QtQuick
 // Ikon system tray (StatusNotifierItem) di kanan bar
 Row {
   id: tray
+  property var pal: Theme.resolvePalette(parent)
   property bool enabled: true
   readonly property var items: SystemTray.items.values ?? []
   spacing: 2
@@ -25,7 +26,7 @@ Row {
       Rectangle {
         anchors.fill: parent
         radius: 8
-        color: entryMouse.containsMouse ? Theme.card : "transparent"
+        color: entryMouse.containsMouse ? pal.card : "transparent"
       }
 
       Image {
@@ -46,7 +47,7 @@ Row {
         text: "extension"
         font.family: "Material Symbols Rounded"
         font.pixelSize: 17
-        color: Theme.dim
+        color: pal.dim
       }
 
       TrayMenu {

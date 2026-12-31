@@ -6,6 +6,7 @@ import QtQuick
 // Indikator privasi: mikrofon, kamera, dan berbagi layar / rekaman
 Row {
   id: root
+  property var pal: Theme.resolvePalette(parent)
   spacing: 4
   visible: micActive || cameraActive || screenActive
 
@@ -64,7 +65,7 @@ Row {
     Rectangle {
       anchors.fill: parent
       radius: 12
-      color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55)
+      color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
     }
 
     Text {
@@ -72,7 +73,7 @@ Row {
       text: "mic"
       font.family: "Material Symbols Rounded"
       font.pixelSize: 15
-      color: Theme.accent
+      color: pal.accent
     }
 
     MouseArea {
@@ -95,7 +96,7 @@ Row {
     Rectangle {
       anchors.fill: parent
       radius: 12
-      color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55)
+      color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
     }
 
     Text {
@@ -103,7 +104,7 @@ Row {
       text: "videocam"
       font.family: "Material Symbols Rounded"
       font.pixelSize: 15
-      color: Theme.accent
+      color: pal.accent
     }
 
     MouseArea {
@@ -126,7 +127,7 @@ Row {
     Rectangle {
       anchors.fill: parent
       radius: 12
-      color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55)
+      color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
     }
 
     Text {
@@ -134,7 +135,7 @@ Row {
       text: "screen_share"
       font.family: "Material Symbols Rounded"
       font.pixelSize: 15
-      color: Theme.accent
+      color: pal.accent
     }
 
     MouseArea {

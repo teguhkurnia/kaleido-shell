@@ -4,6 +4,7 @@ import QtQuick
 // Satu baris item menu tray; submenu dirender inline lewat Loader agar bisa rekursif
 Item {
   id: root
+  property var pal: Theme.resolvePalette(parent)
   property var entry
   property var menuRoot
   property bool expanded: false
@@ -24,7 +25,7 @@ Item {
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     height: 1
-    color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.10)
+    color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
   }
 
   Rectangle {
@@ -33,7 +34,7 @@ Item {
     anchors.right: parent.right
     height: 28
     radius: 8
-    color: rowMouse.containsMouse && root.entry?.enabled ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08) : "transparent"
+    color: rowMouse.containsMouse && root.entry?.enabled ? Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08) : "transparent"
 
     Row {
       id: rowContent
@@ -72,7 +73,7 @@ Item {
           }
           font.family: "Material Symbols Rounded"
           font.pixelSize: 17
-          color: root.entry?.checkState === Qt.Checked ? Theme.accent : Theme.dim
+          color: root.entry?.checkState === Qt.Checked ? pal.accent : pal.dim
         }
       }
 
@@ -88,7 +89,7 @@ Item {
         width: Math.min(root.labelWidth, Math.max(60, rowContent.width - 26))
         text: root.entry?.text ?? ""
         elide: Text.ElideRight
-        color: root.entry?.enabled ? Theme.fg : Theme.dim
+        color: root.entry?.enabled ? pal.fg : pal.dim
         font.pixelSize: 13
       }
     }
@@ -103,7 +104,7 @@ Item {
       text: "chevron_right"
       font.family: "Material Symbols Rounded"
       font.pixelSize: 18
-      color: Theme.dim
+      color: pal.dim
       rotation: root.expanded ? 90 : 0
       transformOrigin: Item.Center
       Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }

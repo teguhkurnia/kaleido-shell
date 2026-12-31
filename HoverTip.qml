@@ -4,6 +4,7 @@ import QtQuick
 // Tooltip ringan untuk kontrol di dalam jendela (Popups non-fokus)
 PopupWindow {
   id: tip
+  property var pal: Theme.resolvePalette(anchorItem)
   property Item anchorItem
   property string text: ""
 
@@ -21,16 +22,16 @@ PopupWindow {
     width: label.implicitWidth + 16
     height: label.implicitHeight + 10
     radius: 8
-    color: Theme.card
+    color: pal.card
     border.width: 1
-    border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.14)
+    border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.14)
 
     Text {
       id: label
       x: 8
       y: 5
       text: tip.text
-      color: Theme.fg
+      color: pal.fg
       font.pixelSize: 11
       width: Math.min(implicitWidth, 240)
       wrapMode: Text.Wrap

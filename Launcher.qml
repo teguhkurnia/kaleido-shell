@@ -7,6 +7,7 @@ import QtQuick
 
 PanelWindow {
   id: launcher
+  property var pal: Theme
   property bool open: false
   property string mode: "apps"
   property string query: ""
@@ -399,9 +400,9 @@ PanelWindow {
       width: Math.min(700, parent.width - 80)
       height: Math.min(460, parent.height - 200)
       radius: 18
-      color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.94)
+      color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.94)
       border.width: 1
-      border.color: Theme.card
+      border.color: pal.card
 
       // Cegah klik pada kartu menutup launcher
       MouseArea { anchors.fill: parent }
@@ -422,7 +423,7 @@ PanelWindow {
             : (launcher.mode === "emoji" ? "emoji_emotions" : "search")
           font.family: "Material Symbols Rounded"
           font.pixelSize: 20
-          color: Theme.accent
+          color: pal.accent
         }
 
         Item {
@@ -433,10 +434,10 @@ PanelWindow {
             id: queryInput
             anchors.fill: parent
             verticalAlignment: TextInput.AlignVCenter
-            color: Theme.fg
+            color: pal.fg
             font.pixelSize: 14
-            selectionColor: Theme.accent
-            selectedTextColor: Theme.bg
+            selectionColor: pal.accent
+            selectedTextColor: pal.bg
             clip: true
             onTextChanged: {
               launcher.query = queryInput.text
@@ -459,7 +460,7 @@ PanelWindow {
                 : (launcher.mode === "windows"
                   ? "Cari jendela..."
                   : "Cari aplikasi atau =ekspresi..."))
-            color: Theme.dim
+            color: pal.dim
             font.pixelSize: 14
           }
         }
@@ -469,7 +470,7 @@ PanelWindow {
         id: divider
         anchors { top: searchRow.bottom; left: parent.left; right: parent.right; topMargin: 10 }
         height: 1
-        color: Theme.card
+        color: pal.card
       }
 
       ListView {
@@ -497,8 +498,8 @@ PanelWindow {
           height: 44
           radius: 10
           color: row.index === launcher.selected
-            ? Theme.accent
-            : (rowMouse.containsMouse ? Theme.card : "transparent")
+            ? pal.accent
+            : (rowMouse.containsMouse ? pal.card : "transparent")
 
           Row {
             anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 10; rightMargin: 10 }
@@ -519,7 +520,7 @@ PanelWindow {
                 text: "content_paste"
                 font.family: "Material Symbols Rounded"
                 font.pixelSize: 18
-                color: row.index === launcher.selected ? Theme.bg : Theme.accent
+                color: row.index === launcher.selected ? pal.bg : pal.accent
               }
               Text {
                 anchors.centerIn: parent
@@ -527,14 +528,14 @@ PanelWindow {
                 text: "calculate"
                 font.family: "Material Symbols Rounded"
                 font.pixelSize: 19
-                color: row.index === launcher.selected ? Theme.bg : Theme.accent
+                color: row.index === launcher.selected ? pal.bg : pal.accent
               }
               Text {
                 anchors.centerIn: parent
                 visible: row.isEmoji
                 text: row.isEmoji ? row.modelData.char : ""
                 font.pixelSize: 20
-                color: row.index === launcher.selected ? Theme.bg : Theme.fg
+                color: row.index === launcher.selected ? pal.bg : pal.fg
               }
             }
 
@@ -548,7 +549,7 @@ PanelWindow {
                 text: row.isClip
                   ? row.modelData.preview
                   : (row.isEmoji ? row.modelData.label : (row.modelData.name ?? ""))
-                color: row.index === launcher.selected ? Theme.bg : Theme.fg
+                color: row.index === launcher.selected ? pal.bg : pal.fg
                 font.pixelSize: 13
                 font.weight: (row.isClip || row.isEmoji) ? Font.Normal : Font.DemiBold
                 elide: Text.ElideRight
@@ -558,7 +559,7 @@ PanelWindow {
                 width: parent.width
                 visible: !row.isClip && !row.isEmoji && text !== ""
                 text: (row.isClip || row.isEmoji) ? "" : (row.modelData.comment ?? "")
-                color: row.index === launcher.selected ? Theme.bg : Theme.dim
+                color: row.index === launcher.selected ? pal.bg : pal.dim
                 font.pixelSize: 10
                 elide: Text.ElideRight
               }
@@ -587,7 +588,7 @@ PanelWindow {
           : (launcher.mode === "emoji"
             ? "Tidak ada emoji"
             : (launcher.mode === "windows" ? "Tidak ada jendela" : "Tidak ada aplikasi"))
-        color: Theme.dim
+        color: pal.dim
         font.pixelSize: 12
       }
 
@@ -595,7 +596,7 @@ PanelWindow {
         anchors.centerIn: resultList
         visible: launcher.clipLoading || launcher.emojiLoading
         text: launcher.clipLoading ? "Memuat clipboard..." : "Memuat emoji..."
-        color: Theme.dim
+        color: pal.dim
         font.pixelSize: 12
       }
 
@@ -608,7 +609,7 @@ PanelWindow {
           : (launcher.mode === "windows"
             ? "↑↓ pilih • Enter fokus • Esc tutup"
             : "↑↓ pilih • Enter salin • Esc tutup")
-        color: Theme.dim
+        color: pal.dim
         font.pixelSize: 10
       }
     }

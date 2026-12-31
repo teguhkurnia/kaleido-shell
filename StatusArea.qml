@@ -8,6 +8,7 @@ import QtQuick
 
 Row {
   id: status
+  property var pal: Theme.resolvePalette(parent)
   required property var barWindow
   property bool compact: false
   property bool secondary: false
@@ -265,7 +266,7 @@ Row {
         spacing: 4
         BarIcon {
           text: Pipewire.defaultAudioSink?.audio?.muted ? "volume_off" : "volume_up"
-          color: Pipewire.defaultAudioSink?.audio?.muted ? Theme.dim : Theme.accent
+          color: Pipewire.defaultAudioSink?.audio?.muted ? pal.dim : pal.accent
         }
         BarLabel { text: Math.round((Pipewire.defaultAudioSink?.audio?.volume ?? 0) * 100) + "%" }
       }
@@ -300,7 +301,7 @@ Row {
         spacing: 4
         BarIcon {
           text: Pipewire.defaultAudioSource?.audio?.muted ? "mic_off" : "mic"
-          color: Pipewire.defaultAudioSource?.audio?.muted ? Theme.dim : Theme.accent
+          color: Pipewire.defaultAudioSource?.audio?.muted ? pal.dim : pal.accent
         }
         BarLabel { text: Math.round((Pipewire.defaultAudioSource?.audio?.volume ?? 0) * 100) + "%" }
       }
@@ -357,7 +358,7 @@ Row {
       BarIcon {
         id: idleIcon
         text: "coffee"
-        color: Theme.accent
+        color: pal.accent
       }
 
       MouseArea {
@@ -378,7 +379,7 @@ Row {
     // Indikator LAN (NetworkManager via Quickshell.Networking)
     BarIcon {
       text: "lan"
-      color: status.lanConnected ? Theme.accent : Theme.dim
+      color: status.lanConnected ? pal.accent : pal.dim
     }
 
     // Baterai (laptop)

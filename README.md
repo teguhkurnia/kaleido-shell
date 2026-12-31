@@ -20,7 +20,7 @@ Konfigurasi [Quickshell](https://quickshell.org) pribadi untuk Arch Linux + Hypr
 - **Night light (opsional)** — `NightLight.qml` memakai `hyprsunset` dengan suhu 4000K dan jadwal dari Settings; seluruh kartu disembunyikan jika `hyprsunset` tidak terpasang.
 - **Rekam layar & indikator privasi (opsional)** — `Recorder.qml` merekam layar penuh atau area (`slurp`) via `wf-recorder` ke `~/Videos/kaleido-rec-*.mp4`; tombol hanya tampil jika `wf-recorder` ada. `PrivacyIndicator.qml` menampilkan ikon mic/kamera/berbagi layar dengan `PwObjectTracker` untuk stream aktif.
 - **Dialog polkit** — `PolkitDialog.qml` menjadi agen autentikasi polkit bergaya Kaleido-Shell (Overlay, `WlrKeyboardFocus.Exclusive`, `Enter` kirim, `Esc`/klik luar batal).
-- **Palet otomatis & tema aplikasi** — warna diambil dari wallpaper lewat `awww query --json` + `matugen` (2 detik, dideduplikasi), lalu `bg`/`card`/`fg`/`dim` di-tint dengan warna sumber; mode terang/skema bisa diubah dari Pusat Kontrol. Matugen menulis tema **kitty**, **btop**, **rofi**, **Hyprland** (border, dengan `hyprctl reload`), dan **starship**.
+- **Palet otomatis per monitor & tema aplikasi** — `awww query --json` melaporkan wallpaper tiap monitor; `Theme.qml` menjalankan `matugen` per monitor sehingga bar, OSD, notifikasi, launcher, dan Pusat Kontrol di tiap layar memakai palet dari wallpaper monitor itu sendiri (`ScreenPalette.qml`). Monitor utama menulis template tema aplikasi (**kitty**, **btop**, **rofi**, **Hyprland**, **starship**) dan menjalankan `hyprctl reload`; monitor lain memakai `matugen --dry-run` agar tidak menimpa tema global. `bg`/`card`/`fg`/`dim` di-tint dengan warna sumber; mode terang/skema bisa diubah dari Pusat Kontrol.
 - **Notifikasi** — server notifikasi Quickshell (`org.freedesktop.Notifications`) menggantikan swaync/dunst: popup kanan atas, riwayat persisten (`~/.local/state/quickshell/notifier-state.json`), DND + jadwal otomatis, mute per aplikasi, tombol aksi, timeout critical/normal/low; notifikasi yang di-emit ulang saat reload tidak terduplikasi di riwayat.
 - **Launcher & picker** — aplikasi (`DesktopEntries`), clipboard (`cliphist`), emoji (data gemoji/oh-my-zsh), kalkulator/konversi (`=` atau ekspresi matematika via `qalc`), dan window switcher (`SUPER + Tab`) dalam satu overlay pencarian dengan keyboard.
 - **Pusat daya** — modal konfirmasi untuk Kunci, Logout, Tidur, Restart, Matikan.
@@ -123,7 +123,8 @@ Tanpa key, pilih chip sumber **Wallhaven** di tab `Wallpaper` (tidak memerlukan 
 |---|---|
 | `shell.qml` | Entry point; `Lock`, `PolkitDialog` global + `Variants` per layar (`Bar`, `DesktopClock`, `VolumeOsd`, `BrightnessOsd`, `DimOverlay`, `NotificationPopups`, `Launcher`) |
 | `Settings.qml` | Singleton pengaturan persisten (`~/.config/quickshell/settings.json`) untuk semua fitur |
-| `Theme.qml` | Singleton: palet, dimensi, `luaConfig`, jadwal tema, sinkronisasi awww + matugen |
+| `Theme.qml` | Singleton: palet global + palet per monitor (`monitorPalettes`), dimensi, `luaConfig`, jadwal tema, sinkronisasi awww + matugen |
+| `ScreenPalette.qml` | Objek palet per layar (`bg`/`card`/`accent`/`fg`/`dim`, animasi warna) dari `Theme.monitorPalettes[screenName]` dengan fallback `Theme` |
 | `Notifier.qml` | Singleton: `NotificationServer`, riwayat live + persisten, popup, DND + DND terjadwal, mute per aplikasi, IPC `notif` |
 | `Ipc.qml` | Singleton: target IPC `ui` (`launcher`, `clipboard`, `emoji`, `windows`, `power`, `lock`) |
 | `Osd.qml`, `BrightnessOsd.qml`, `VolumeOsd.qml` | State OSD global, OSD kecerahan dan volume per layar |

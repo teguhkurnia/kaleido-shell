@@ -5,6 +5,7 @@ import QtQuick
 
 Rectangle {
   id: power
+  property var pal: Theme.resolvePalette(parent)
   required property var barWindow
   property bool open: false
   property var pendingAction: null
@@ -34,12 +35,12 @@ Rectangle {
   width: 30
   height: 30
   radius: 15
-  color: power.open || btnMouse.containsMouse ? Theme.accent : Theme.card
+  color: power.open || btnMouse.containsMouse ? pal.accent : pal.card
 
   BarIcon {
     anchors.centerIn: parent
     text: "power_settings_new"
-    color: power.open || btnMouse.containsMouse ? Theme.bg : Theme.accent
+    color: power.open || btnMouse.containsMouse ? pal.bg : pal.accent
   }
 
   MouseArea {
@@ -85,6 +86,7 @@ Rectangle {
 
     Rectangle {
       id: backdrop
+      property var pal: power.pal
       anchors.fill: parent
       color: Qt.rgba(0, 0, 0, 0.55)
       focus: true
@@ -118,9 +120,9 @@ Rectangle {
         width: (power.pendingAction ? confirmCol.implicitWidth : col.implicitWidth) + 40
         height: (power.pendingAction ? confirmCol.implicitHeight : col.implicitHeight) + 36
         radius: 20
-        color: Theme.bg
+        color: pal.bg
         border.width: 1
-        border.color: Theme.card
+        border.color: pal.card
 
         // Cegah klik pada card menutup modal
         MouseArea { anchors.fill: parent }
@@ -138,14 +140,14 @@ Rectangle {
             Text {
               anchors.horizontalCenter: parent.horizontalCenter
               text: "Kontrol Daya"
-              color: Theme.fg
+              color: pal.fg
               font.pixelSize: 18
               font.weight: Font.DemiBold
             }
             Text {
               anchors.horizontalCenter: parent.horizontalCenter
               text: "Klik di luar atau tekan Esc untuk batal"
-              color: Theme.dim
+              color: pal.dim
               font.pixelSize: 12
             }
           }
@@ -163,7 +165,7 @@ Rectangle {
                 width: 92
                 height: 92
                 radius: 14
-                color: itemMouse.containsMouse ? Theme.accent : Theme.card
+                color: itemMouse.containsMouse ? pal.accent : pal.card
 
                 Column {
                   anchors.centerIn: parent
@@ -173,13 +175,13 @@ Rectangle {
                     text: tile.modelData.icon
                     font.family: "Material Symbols Rounded"
                     font.pixelSize: 28
-                    color: itemMouse.containsMouse ? Theme.bg : Theme.accent
+                    color: itemMouse.containsMouse ? pal.bg : pal.accent
                   }
                   Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: tile.modelData.label
                     font.pixelSize: 13
-                    color: itemMouse.containsMouse ? Theme.bg : Theme.fg
+                    color: itemMouse.containsMouse ? pal.bg : pal.fg
                   }
                 }
 
@@ -207,7 +209,7 @@ Rectangle {
             text: power.pendingAction?.icon ?? ""
             font.family: "Material Symbols Rounded"
             font.pixelSize: 36
-            color: Theme.accent
+            color: pal.accent
           }
 
           Column {
@@ -216,14 +218,14 @@ Rectangle {
             Text {
               anchors.horizontalCenter: parent.horizontalCenter
               text: power.pendingAction?.confirmText ?? ""
-              color: Theme.fg
+              color: pal.fg
               font.pixelSize: 17
               font.weight: Font.DemiBold
             }
             Text {
               anchors.horizontalCenter: parent.horizontalCenter
               text: "Tekan Enter untuk lanjut atau Esc untuk batal"
-              color: Theme.dim
+              color: pal.dim
               font.pixelSize: 12
             }
           }
@@ -236,11 +238,11 @@ Rectangle {
               width: 112
               height: 38
               radius: 12
-              color: cancelMouse.containsMouse ? Theme.dim : Theme.card
+              color: cancelMouse.containsMouse ? pal.dim : pal.card
               Text {
                 anchors.centerIn: parent
                 text: "Batal"
-                color: Theme.fg
+                color: pal.fg
                 font.pixelSize: 13
               }
               MouseArea {
@@ -256,11 +258,11 @@ Rectangle {
               width: 132
               height: 38
               radius: 12
-              color: confirmMouse.containsMouse ? Theme.fg : Theme.accent
+              color: confirmMouse.containsMouse ? pal.fg : pal.accent
               Text {
                 anchors.centerIn: parent
                 text: "Ya, " + (power.pendingAction?.label ?? "")
-                color: Theme.bg
+                color: pal.bg
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
               }

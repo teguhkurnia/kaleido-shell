@@ -4,12 +4,13 @@ import QtQuick
 
 PanelWindow {
   id: popupWindow
+  property var pal: Theme
   WlrLayershell.namespace: "notifications"
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
   exclusiveZone: -1
   anchors { top: true; right: true }
-  margins { top: Theme.barHeight + Theme.corner + 4; right: 10 }
+  margins { top: pal.barHeight + pal.corner + 4; right: 10 }
   implicitWidth: 360
   implicitHeight: column.implicitHeight
   visible: Notifier.popups.length > 0
@@ -25,8 +26,9 @@ PanelWindow {
 
       NotificationCard {
         required property var modelData
+        pal: popupWindow.pal
         notification: modelData
-        cardColor: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.90)
+        cardColor: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.90)
         clickToDismiss: true
         autoHide: true
         width: column.width

@@ -9,6 +9,7 @@ import QtQuick
 // Panel Sistem: audio, jaringan (jika ada), bluetooth (jika ada), profil daya, baterai (jika ada), ringkasan
 Item {
   id: panel
+  property var pal: Theme.resolvePalette(parent)
 
   // Audio
   PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
@@ -455,18 +456,18 @@ Item {
                 width: parent.width - 70
                 height: 30
                 radius: 10
-                color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55)
+                color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
                 border.width: 1
-                border.color: wifiPassInput.activeFocus ? Theme.accent : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
+                border.color: wifiPassInput.activeFocus ? pal.accent : Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
 
                 TextInput {
                   id: wifiPassInput
                   anchors { left: parent.left; leftMargin: 10; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                  color: Theme.fg
+                  color: pal.fg
                   font.pixelSize: 12
                   echoMode: TextInput.Password
-                  selectionColor: Theme.accent
-                  selectedTextColor: Theme.bg
+                  selectionColor: pal.accent
+                  selectedTextColor: pal.bg
                   onTextChanged: panel.wifiPassword = text
                   onAccepted: panel.submitWifiPassword()
                   Keys.onEscapePressed: { panel.wifiSelected = null; panel.wifiPassword = "" }
@@ -476,7 +477,7 @@ Item {
                   anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
                   visible: wifiPassInput.text.length === 0
                   text: "Sandi Wi-Fi"
-                  color: Theme.dim
+                  color: pal.dim
                   font.pixelSize: 11
                 }
               }
@@ -600,7 +601,7 @@ Item {
               Text {
                 width: parent.width - 30
                 text: panel.streamName(streamRow.modelData)
-                color: Theme.fg
+                color: pal.fg
                 font.pixelSize: 11
                 elide: Text.ElideRight
               }
@@ -627,19 +628,19 @@ Item {
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                 height: 6
                 radius: 3
-                color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.10)
+                color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
 
                 Rectangle {
                   width: parent.width * Math.max(0, Math.min(1, streamRow.modelData?.audio?.volume ?? 0))
                   height: parent.height
                   radius: 3
-                  color: Theme.accent
+                  color: pal.accent
                 }
               }
 
               Rectangle {
                 width: 12; height: 12; radius: 6
-                color: Theme.accent
+                color: pal.accent
                 x: Math.max(0, Math.min(streamTrack.width - width,
                   streamTrack.width * Math.max(0, Math.min(1, streamRow.modelData?.audio?.volume ?? 0)) - width / 2))
                 anchors.verticalCenter: parent.verticalCenter
@@ -670,7 +671,7 @@ Item {
           width: parent.width
           text: "Uptime " + panel.uptimeText + " • Load " + panel.loadText
             + (panel.temps.length > 0 ? " • Suhu " + Math.round(panel.temps[0].value) + " °C" : "")
-          color: Theme.fg
+          color: pal.fg
           font.pixelSize: 10
           elide: Text.ElideRight
         }

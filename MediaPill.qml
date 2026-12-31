@@ -5,6 +5,7 @@ import QtQuick
 
 Item {
   id: root
+  property var pal: Theme.resolvePalette(parent)
   required property var barWindow
 
   property bool open: false
@@ -119,6 +120,7 @@ Item {
 
     Rectangle {
       id: backdrop
+      property var pal: root.pal
       anchors.fill: parent
       color: Qt.rgba(0, 0, 0, 0.25)
       focus: true
@@ -132,14 +134,14 @@ Item {
 
       Rectangle {
         id: card
-        anchors { top: parent.top; topMargin: Theme.barHeight + 10 }
+        anchors { top: parent.top; topMargin: pal.barHeight + 10 }
         x: root.popupX
         width: root.cardW
         height: contentCol.implicitHeight + 36
         radius: 18
-        color: Theme.bg
+        color: pal.bg
         border.width: 1
-        border.color: Theme.card
+        border.color: pal.card
 
         // Cegah klik pada kartu menutup popup
         MouseArea { anchors.fill: parent }
@@ -154,7 +156,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 160; height: 160
             radius: 16
-            color: Theme.card
+            color: pal.card
 
             Image {
               id: art
@@ -173,7 +175,7 @@ Item {
               text: "music_note"
               font.family: "Material Symbols Rounded"
               font.pixelSize: 56
-              color: root.hasPlayer ? Theme.accent : Theme.dim
+              color: root.hasPlayer ? pal.accent : pal.dim
             }
           }
 
@@ -181,7 +183,7 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             text: root.hasPlayer ? (root.player.trackTitle || "Tanpa judul") : "Tidak ada media"
-            color: Theme.fg
+            color: pal.fg
             font.pixelSize: 15
             font.weight: Font.DemiBold
             elide: Text.ElideRight
@@ -193,7 +195,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             visible: root.hasPlayer && text !== ""
             text: root.hasPlayer ? (root.player.trackArtist ?? "") : ""
-            color: Theme.dim
+            color: pal.dim
             font.pixelSize: 12
             elide: Text.ElideRight
           }
@@ -203,7 +205,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             visible: root.hasPlayer && text !== ""
             text: root.hasPlayer ? (root.player.trackAlbum ?? "") : ""
-            color: Theme.dim
+            color: pal.dim
             font.pixelSize: 10
             elide: Text.ElideRight
           }
@@ -218,13 +220,13 @@ Item {
               width: parent.width
               height: 6
               radius: 3
-              color: Theme.card
+              color: pal.card
 
               Rectangle {
                 width: parent.width * root.progress
                 height: parent.height
                 radius: 3
-                color: Theme.accent
+                color: pal.accent
               }
 
               MouseArea {
@@ -241,13 +243,13 @@ Item {
               Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.formatTime(root.trackPosition)
-                color: Theme.dim
+                color: pal.dim
                 font.pixelSize: 10
               }
               Text {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 text: root.formatTime(root.trackLength)
-                color: Theme.dim
+                color: pal.dim
                 font.pixelSize: 10
               }
             }
@@ -261,7 +263,7 @@ Item {
             Rectangle {
               width: 36; height: 36; radius: 18
               anchors.verticalCenter: parent.verticalCenter
-              color: prevMouse.containsMouse && root.player?.canGoPrevious ? Theme.dim : Theme.card
+              color: prevMouse.containsMouse && root.player?.canGoPrevious ? pal.dim : pal.card
               opacity: root.player?.canGoPrevious ? 1 : 0.4
 
               Text {
@@ -269,7 +271,7 @@ Item {
                 text: "skip_previous"
                 font.family: "Material Symbols Rounded"
                 font.pixelSize: 20
-                color: Theme.accent
+                color: pal.accent
               }
               MouseArea {
                 id: prevMouse
@@ -284,7 +286,7 @@ Item {
             Rectangle {
               width: 48; height: 48; radius: 24
               anchors.verticalCenter: parent.verticalCenter
-              color: playMouse.containsMouse ? Theme.fg : Theme.accent
+              color: playMouse.containsMouse ? pal.fg : pal.accent
               opacity: root.hasPlayer ? 1 : 0.4
 
               Text {
@@ -292,7 +294,7 @@ Item {
                 text: root.player?.isPlaying ? "pause" : "play_arrow"
                 font.family: "Material Symbols Rounded"
                 font.pixelSize: 26
-                color: Theme.bg
+                color: pal.bg
               }
               MouseArea {
                 id: playMouse
@@ -307,7 +309,7 @@ Item {
             Rectangle {
               width: 36; height: 36; radius: 18
               anchors.verticalCenter: parent.verticalCenter
-              color: nextMouse.containsMouse && root.player?.canGoNext ? Theme.dim : Theme.card
+              color: nextMouse.containsMouse && root.player?.canGoNext ? pal.dim : pal.card
               opacity: root.player?.canGoNext ? 1 : 0.4
 
               Text {
@@ -315,7 +317,7 @@ Item {
                 text: "skip_next"
                 font.family: "Material Symbols Rounded"
                 font.pixelSize: 20
-                color: Theme.accent
+                color: pal.accent
               }
               MouseArea {
                 id: nextMouse
@@ -333,7 +335,7 @@ Item {
             text: root.hasPlayer
               ? "Spasi: putar/jeda • Esc tutup"
               : "Esc atau klik luar untuk menutup"
-            color: Theme.dim
+            color: pal.dim
             font.pixelSize: 10
           }
         }

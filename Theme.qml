@@ -30,6 +30,14 @@ Singleton {
   Behavior on fg { ColorAnimation { duration: 250 } }
   Behavior on dim { ColorAnimation { duration: 250 } }
 
+  // Palet per monitor: nama layar -> { bg, card, accent, fg, dim } (warna hex)
+  property var monitorPalettes: ({})
+  property var monitorKeys: ({})
+  property var paletteQueue: []
+  property var activeJob: null
+  property string globalMonitor: ""
+  property string paletteOutput: ""
+
   readonly property int barHeight: 40
   readonly property int corner: 18
 
@@ -63,31 +71,130 @@ Singleton {
     return out
   }
 
-  function applyPalette(jsonText) {
+  function paletteFromJson(jsonText, fallback) {
+    const base = fallback ?? {
+      bg: String(theme.bg),
+      card: String(theme.card),
+      accent: String(theme.accent),
+      fg: String(theme.fg),
+      dim: String(theme.dim)
+    }
     try {
       const data = JSON.parse(jsonText)
       const c = data?.colors
-      if (!c) return
-      const surface = pickColor(c, "surface", pickColor(c, "background", theme.bg))
-      const card = pickColor(c, "surface_container_high", theme.card)
-      const accent = pickColor(c, "primary", theme.accent)
-      const fg = pickColor(c, "on_surface", theme.fg)
-      const dim = pickColor(c, "outline", theme.dim)
+      if (!c) return base
+      const surface = pickColor(c, "surface", pickColor(c, "background", base.bg))
+      const card = pickColor(c, "surface_container_high", base.card)
+      const accent = pickColor(c, "primary", base.accent)
+      const fg = pickColor(c, "on_surface", base.fg)
+      const dim = pickColor(c, "outline", base.dim)
       const src = pickColor(c, "source_color", accent)
       // Permukaan M3 hampir netral; campur dengan warna sumber agar nuansa wallpaper terlihat
-      theme.bg = mixColor(surface, src, 0.20)
-      theme.card = mixColor(card, src, 0.22)
-      theme.accent = accent
-      theme.fg = mixColor(fg, src, 0.08)
-      theme.dim = mixColor(dim, src, 0.16)
+      return {
+        bg: mixColor(surface, src, 0.20),
+        card: mixColor(card, src, 0.22),
+        accent: accent,
+        fg: mixColor(fg, src, 0.08),
+        dim: mixColor(dim, src, 0.16)
+      }
     } catch (e) {
       // Abaikan output tidak valid agar warna sebelumnya tetap aman
+      return base
     }
+  }
+
+  function applyPalette(jsonText) {
+    const pal = theme.paletteFromJson(jsonText, null)
+    theme.applyPaletteObject(pal)
+  }
+
+  function applyPaletteObject(pal) {
+    if (!pal) return
+    theme.bg = pal.bg
+    theme.card = pal.card
+    theme.accent = pal.accent
+    theme.fg = pal.fg
+    theme.dim = pal.dim
+  }
+
+  function setMonitorPalette(name, pal) {
+    if (!name || !pal) return
+    const next = Object.assign({}, theme.monitorPalettes ?? {})
+    next[String(name)] = pal
+    theme.monitorPalettes = next
+  }
+
+  function paletteFor(screenName) {
+    const map = theme.monitorPalettes ?? {}
+    if (screenName && map[screenName]) return map[screenName]
+    return null
+  }
+
+  // Cari palet dari komponen induk terdekat (fallback ke palet global Theme)
+  function resolvePalette(item) {
+    let p = item
+    let guard = 0
+    while (p && guard < 100) {
+      const candidate = p.pal
+      if (candidate && candidate.bg !== undefined && candidate.fg !== undefined) return candidate
+      p = p.parent
+      guard += 1
+    }
+    return theme
+  }
+
+  function sourceFromDisplaying(displaying) {
+    if (displaying?.image) {
+      return { kind: "image", value: String(displaying.image), key: "image:" + String(displaying.image) }
+    }
+    if (displaying?.color) {
+      const raw = String(displaying.color).replace(/^#/, "").slice(0, 6)
+      if (!/^[0-9a-fA-F]{6}$/.test(raw)) return null
+      const hex = "#" + raw
+      return { kind: "color", value: hex, key: "color:" + hex }
+    }
+    return null
+  }
+
+  function startNextPaletteJob() {
+    if (paletteProc.running) return
+    const queue = (theme.paletteQueue ?? []).slice()
+    if (queue.length === 0) {
+      theme.activeJob = null
+      return
+    }
+    const job = queue.shift()
+    theme.paletteQueue = queue
+    theme.activeJob = job
+    theme.paletteOutput = ""
+    const args = job.kind === "image"
+      ? ["matugen", "image", job.value, "-j", "hex"]
+      : ["matugen", "color", "hex", job.value, "-j", "hex"]
+    args.push("-m", theme.matugenMode, "-t", theme.matugenType, "--source-color-index", "0")
+    // Hanya palet monitor utama yang menulis template global; monitor lain dry-run.
+    if (!job.global) args.push("--dry-run")
+    paletteProc.exec(args)
+  }
+
+  function handlePaletteOutput(text) {
+    const job = theme.activeJob
+    if (!job || String(text ?? "").trim() === "") return
+    const keys = theme.monitorKeys ?? {}
+    if (String(keys[job.name] ?? "") !== job.key) return
+    const current = (theme.monitorPalettes ?? {})[job.name] ?? null
+    const pal = theme.paletteFromJson(text, current)
+    if (job.global) {
+      theme.applyPaletteObject(pal)
+      theme.lastSourceKey = job.key
+    }
+    theme.setMonitorPalette(job.name, pal)
   }
 
   function refreshPalette() {
     theme.lastSourceKey = ""
-    if (!awwwQuery.running && !matugenProc.running) awwwQuery.running = true
+    theme.monitorKeys = ({})
+    theme.paletteQueue = []
+    if (!awwwQuery.running && !paletteProc.running) awwwQuery.running = true
   }
 
   // Jadwal tema: terang 06:00-17:59, gelap 18:00-05:59
@@ -113,42 +220,44 @@ Singleton {
   function updateFromAwww(jsonText) {
     try {
       const data = JSON.parse(jsonText)
-      let displaying = null
+      const outputs = []
       for (const ns of Object.keys(data)) {
-        const outputs = data[ns]
-        if (Array.isArray(outputs) && outputs.length > 0 && outputs[0]?.displaying) {
-          displaying = outputs[0].displaying
-          break
+        const list = data[ns]
+        if (!Array.isArray(list)) continue
+        for (const o of list) {
+          if (o?.name && o?.displaying) outputs.push(o)
         }
       }
-      if (!displaying) return
+      if (outputs.length === 0) return
 
-      if (displaying.image) {
-        const key = "image:" + displaying.image
-        if (key === theme.lastSourceKey) return
-        theme.lastSourceKey = key
-        matugenProc.exec([
-          "matugen", "image", displaying.image,
-          "-j", "hex",
-          "-m", theme.matugenMode,
-          "-t", theme.matugenType,
-          "--source-color-index", "0"
-        ])
-      } else if (displaying.color) {
-        const raw = String(displaying.color).replace(/^#/, "").slice(0, 6)
-        if (!/^[0-9a-fA-F]{6}$/.test(raw)) return
-        const hex = "#" + raw
-        const key = "color:" + hex
-        if (key === theme.lastSourceKey) return
-        theme.lastSourceKey = key
-        matugenProc.exec([
-          "matugen", "color", "hex", hex,
-          "-j", "hex",
-          "-m", theme.matugenMode,
-          "-t", theme.matugenType,
-          "--source-color-index", "0"
-        ])
+      const primaryName = String(Quickshell.screens?.[0]?.name ?? "")
+      const globalOutput = outputs.find(o => o.name === primaryName) ?? outputs[0]
+      const globalName = String(globalOutput.name)
+      const globalChanged = theme.globalMonitor !== globalName
+      theme.globalMonitor = globalName
+
+      const keys = Object.assign({}, theme.monitorKeys ?? {})
+      const jobs = []
+      for (const o of outputs) {
+        const src = theme.sourceFromDisplaying(o.displaying)
+        if (!src) continue
+        const name = String(o.name)
+        const isGlobal = name === globalName
+        const changed = String(keys[name] ?? "") !== src.key
+        if (!changed && !(isGlobal && globalChanged)) continue
+        keys[name] = src.key
+        jobs.push({
+          name: name,
+          key: src.key,
+          kind: src.kind,
+          value: src.value,
+          global: isGlobal
+        })
       }
+      theme.monitorKeys = keys
+      if (jobs.length === 0) return
+      theme.paletteQueue = (theme.paletteQueue ?? []).concat(jobs)
+      theme.startNextPaletteJob()
     } catch (e) {
       // Abaikan jika awww-daemon belum berjalan
     }
@@ -163,13 +272,18 @@ Singleton {
   }
 
   Process {
-    id: matugenProc
+    id: paletteProc
     stdout: StdioCollector {
-      onStreamFinished: theme.applyPalette(text.trim())
+      onStreamFinished: theme.paletteOutput = text
     }
     onExited: (exitCode, exitStatus) => {
-      // Terapkan lagi warna border Hyprland hasil template matugen
-      if (exitCode === 0) Quickshell.execDetached(["hyprctl", "reload"])
+      const job = theme.activeJob
+      if (job) theme.handlePaletteOutput(theme.paletteOutput)
+      // Terapkan lagi warna border Hyprland hasil template matugen untuk monitor utama
+      if (job?.global && exitCode === 0) Quickshell.execDetached(["hyprctl", "reload"])
+      theme.activeJob = null
+      theme.paletteOutput = ""
+      theme.startNextPaletteJob()
     }
   }
 
@@ -187,7 +301,7 @@ Singleton {
     repeat: true
     triggeredOnStart: true
     onTriggered: {
-      if (!awwwQuery.running && !matugenProc.running) {
+      if (!awwwQuery.running && !paletteProc.running) {
         awwwQuery.running = true
       }
     }

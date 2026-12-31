@@ -6,6 +6,7 @@ import QtQuick
 
 PanelWindow {
   id: osd
+  property var pal: Theme
   property bool showing: false
   property bool ready: false
   property int lastPercent: -1
@@ -84,9 +85,9 @@ PanelWindow {
     id: card
     anchors.fill: parent
     radius: 26
-    color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.90)
+    color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.90)
     border.width: 1
-    border.color: Theme.card
+    border.color: pal.card
     opacity: osd.showing ? 1 : 0
     scale: osd.showing ? 1 : 0.94
 
@@ -105,7 +106,7 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         font.family: "Material Symbols Rounded"
         font.pixelSize: 68
-        color: osd.isMuted || osd.volumePercent <= 0 ? Theme.dim : Theme.accent
+        color: osd.isMuted || osd.volumePercent <= 0 ? pal.dim : pal.accent
         text: {
           if (osd.isMuted || osd.volumePercent <= 0) return "volume_off"
           if (osd.volumePercent < 50) return "volume_down"
@@ -118,7 +119,7 @@ PanelWindow {
         text: osd.isMuted ? "Bisukan" : osd.volumePercent + "%"
         font.pixelSize: 13
         font.weight: Font.Medium
-        color: osd.isMuted ? Theme.dim : Theme.fg
+        color: osd.isMuted ? pal.dim : pal.fg
       }
 
       Row {
@@ -134,8 +135,8 @@ PanelWindow {
             height: 7
             radius: 2
             color: index < osd.filledSegments
-              ? (osd.isMuted ? Theme.dim : Theme.accent)
-              : Theme.card
+              ? (osd.isMuted ? pal.dim : pal.accent)
+              : pal.card
           }
         }
       }

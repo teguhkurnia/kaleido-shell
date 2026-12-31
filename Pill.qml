@@ -1,10 +1,11 @@
 import QtQuick
 
 Rectangle {
+  property var pal: Theme.resolvePalette(parent)
   default property alias content: row.data
   height: 30
   radius: 15
-  color: Theme.card
+  color: pal.card
   width: row.width + 24
 
   Row {

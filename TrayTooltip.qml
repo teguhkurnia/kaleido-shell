@@ -4,6 +4,7 @@ import QtQuick
 // Tooltip kustom untuk ikon system tray
 PopupWindow {
   id: tip
+  property var pal: Theme.resolvePalette(anchorItem)
   property Item anchorItem
   property string title: ""
   property string description: ""
@@ -22,9 +23,9 @@ PopupWindow {
     width: col.implicitWidth + 16
     height: col.implicitHeight + 10
     radius: 8
-    color: Theme.card
+    color: pal.card
     border.width: 1
-    border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.14)
+    border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.14)
 
     Column {
       id: col
@@ -35,7 +36,7 @@ PopupWindow {
       Text {
         visible: tip.title.length > 0
         text: tip.title
-        color: Theme.fg
+        color: pal.fg
         font.pixelSize: 12
         width: Math.min(implicitWidth, 220)
         elide: Text.ElideRight
@@ -44,7 +45,7 @@ PopupWindow {
       Text {
         visible: tip.description.length > 0
         text: tip.description
-        color: Theme.dim
+        color: pal.dim
         font.pixelSize: 11
         width: Math.min(implicitWidth, 220)
         wrapMode: Text.Wrap

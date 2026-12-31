@@ -4,8 +4,9 @@ import QtQuick
 
 Rectangle {
   id: card
+  property var pal: Theme.resolvePalette(parent)
   required property var notification
-  property color cardColor: Theme.card
+  property color cardColor: pal.card
   property bool clickToDismiss: false
   property bool autoHide: false
 
@@ -27,7 +28,7 @@ Rectangle {
   radius: 14
   color: cardColor
   border.width: 1
-  border.color: card.critical ? Theme.accent : Theme.card
+  border.color: card.critical ? pal.accent : pal.card
 
   Timer {
     interval: Notifier.popupTimeout(card.notification)
@@ -56,7 +57,7 @@ Rectangle {
 
       Rectangle {
         width: 36; height: 36; radius: 10
-        color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.45)
+        color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.45)
 
         Image {
           id: appIcon
@@ -75,7 +76,7 @@ Rectangle {
           text: "notifications"
           font.family: "Material Symbols Rounded"
           font.pixelSize: 20
-          color: Theme.accent
+          color: pal.accent
         }
       }
 
@@ -87,7 +88,7 @@ Rectangle {
           width: parent.width
           visible: text !== ""
           text: card.notification?.appName ?? ""
-          color: Theme.dim
+          color: pal.dim
           font.pixelSize: 10
           elide: Text.ElideRight
         }
@@ -95,7 +96,7 @@ Rectangle {
         Text {
           width: parent.width
           text: card.notification?.summary ?? ""
-          color: Theme.fg
+          color: pal.fg
           font.pixelSize: 13
           font.weight: Font.DemiBold
           wrapMode: Text.Wrap
@@ -108,7 +109,7 @@ Rectangle {
           width: parent.width
           visible: text !== ""
           text: card.notification?.body ?? ""
-          color: Theme.fg
+          color: pal.fg
           font.pixelSize: 11
           wrapMode: Text.Wrap
           maximumLineCount: 4
@@ -120,7 +121,7 @@ Rectangle {
       Rectangle {
         id: muteBtn
         width: 22; height: 22; radius: 11
-        color: muteMouse.containsMouse ? Theme.dim : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.45)
+        color: muteMouse.containsMouse ? pal.dim : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.45)
 
         Text {
           anchors.centerIn: parent
@@ -128,8 +129,8 @@ Rectangle {
           font.family: "Material Symbols Rounded"
           font.pixelSize: 13
           color: Notifier.isAppMuted(card.notification?.appName)
-            ? Theme.accent
-            : (muteMouse.containsMouse ? Theme.bg : Theme.fg)
+            ? pal.accent
+            : (muteMouse.containsMouse ? pal.bg : pal.fg)
         }
 
         MouseArea {
@@ -152,14 +153,14 @@ Rectangle {
       Rectangle {
         id: closeBtn
         width: 22; height: 22; radius: 11
-        color: closeMouse.containsMouse ? Theme.dim : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.45)
+        color: closeMouse.containsMouse ? pal.dim : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.45)
 
         Text {
           anchors.centerIn: parent
           text: "close"
           font.family: "Material Symbols Rounded"
           font.pixelSize: 13
-          color: closeMouse.containsMouse ? Theme.bg : Theme.accent
+          color: closeMouse.containsMouse ? pal.bg : pal.accent
         }
 
         MouseArea {
@@ -193,14 +194,14 @@ Rectangle {
           width: actionLabel.implicitWidth + 20
           height: 24
           radius: 12
-          color: actionMouse.containsMouse ? Theme.accent : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55)
+          color: actionMouse.containsMouse ? pal.accent : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
 
           Text {
             id: actionLabel
             anchors.centerIn: parent
             text: actionChip.modelData?.text ?? ""
             font.pixelSize: 11
-            color: actionMouse.containsMouse ? Theme.bg : Theme.fg
+            color: actionMouse.containsMouse ? pal.bg : pal.fg
           }
 
           MouseArea {

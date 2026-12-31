@@ -4,6 +4,7 @@ import QtQuick
 // Indikator rekam layar di bar
 Item {
   id: root
+  property var pal: Theme.resolvePalette(parent)
   visible: Recorder.recording
   width: recRow.implicitWidth
   height: 24
@@ -24,7 +25,7 @@ Item {
     Text {
       anchors.verticalCenter: parent.verticalCenter
       text: Recorder.formatElapsed(Recorder.elapsed)
-      color: Theme.fg
+      color: pal.fg
       font.pixelSize: 11
       font.weight: Font.Medium
     }
