@@ -1,6 +1,8 @@
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
 import Quickshell.Wayland
 import QtQuick
 
@@ -10,7 +12,7 @@ Rectangle {
   property bool open: false
   property string tab: "utama"
   property var results: []
-  property string source: "alphacoders"
+  property string source: "local"
   property string activeSource: ""
   property bool restartAfterLoad: false
   // Cache hasil pencarian berbasis waktu (10 menit) agar hemat kuota API
@@ -41,11 +43,14 @@ Rectangle {
     { label: "Terang", value: "light", icon: "light_mode" }
   ]
   readonly property var schemes: [
-    { label: "Tonal", value: "scheme-tonal-spot" },
-    { label: "Vibrant", value: "scheme-vibrant" },
+    { label: "Tonal Spot", value: "scheme-tonal-spot" },
+    { label: "Content", value: "scheme-content" },
     { label: "Expressive", value: "scheme-expressive" },
     { label: "Fidelity", value: "scheme-fidelity" },
-    { label: "Content", value: "scheme-content" }
+    { label: "Fruit Salad", value: "scheme-fruit-salad" },
+    { label: "Monochrome", value: "scheme-monochrome" },
+    { label: "Neutral", value: "scheme-neutral" },
+    { label: "Rainbow", value: "scheme-rainbow" }
   ]
   readonly property var sorts: [
     { label: "Teratas", value: "top" },
@@ -53,10 +58,20 @@ Rectangle {
     { label: "Acak", value: "random" }
   ]
   readonly property var sources: [
-    { label: "Alpha Coders", value: "alphacoders" },
+    { label: "Lokal", value: "local" },
     { label: "Wallhaven", value: "wallhaven" },
-    { label: "Lokal", value: "local" }
+    { label: "Alpha Coders", value: "alphacoders" }
   ]
+  readonly property var tabs: [
+    { label: "Utama", value: "utama", icon: "home", tip: "Utama — cepat, notifikasi & tampilan" },
+    { label: "Wallpaper", value: "wallpaper", icon: "image", tip: "Wallpaper — sumber, urutan & slideshow" },
+    { label: "Sistem", value: "sistem", icon: "tune", tip: "Sistem — audio, profil daya & ringkasan" }
+  ]
+  readonly property string tabTitle: hub.tab === "wallpaper" ? "Wallpaper" : (hub.tab === "sistem" ? "Sistem" : "Utama")
+  readonly property var sinkAudio: Pipewire.defaultAudioSink?.audio ?? null
+  readonly property int volumePercent: Math.round((hub.sinkAudio?.volume ?? 0) * 100)
+  readonly property bool hasBattery: UPower.displayDevice.isLaptopBattery
+  readonly property int batteryPercent: Math.round((UPower.displayDevice.percentage ?? 0) * 100)
   readonly property var quickActions: [
     { label: "Terminal", tooltip: "Buka terminal (kitty)", icon: "terminal", cmd: ["kitty"] },
     { label: "Mixer", tooltip: "Buka mixer audio (pavucontrol)", icon: "tune", cmd: ["pavucontrol"] },
@@ -65,6 +80,21 @@ Rectangle {
   readonly property string statusText: hub.loading
     ? "Memuat wallpaper..."
     : (hub.notice !== "" ? hub.notice : (hub.results.length > 0 ? hub.results.length + " hasil" : ""))
+
+  PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
+
+  function selectTab(value) {
+    if (value === "wallpaper") hub.openWallpaperTab()
+    else {
+      hub.notice = ""
+      hub.tab = value
+    }
+  }
+
+  function setVolumeFromX(x, width) {
+    if (!hub.sinkAudio || width <= 0) return
+    hub.sinkAudio.volume = Math.max(0, Math.min(1, x / width))
+  }
 
   function openModal() {
     hub.open = true
@@ -77,8 +107,8 @@ Rectangle {
     hub.notice = ""
     if (hub.source !== "local" && hub.apiKey === "") apiKeyFile.reload()
     if (hub.source === "local") {
-      hub.buildLocalResults(queryInput.text)
       if ((LocalWallpapers.items ?? []).length === 0) LocalWallpapers.scan()
+      hub.buildLocalResults(queryInput.text)
     } else if (hub.results.length === 0 && !searchProc.running) {
       hub.search(queryInput.text)
     }
@@ -396,7 +426,6 @@ Rectangle {
       focus: true
       Keys.onEscapePressed: hub.closeModal()
 
-      // Klik area luar panel untuk menutup
       MouseArea {
         anchors.fill: parent
         onClicked: hub.closeModal()
@@ -429,7 +458,7 @@ Rectangle {
         }
       }
 
-      // Panel di kiri dengan margin dan sudut membulat
+      // Panel kiri
       Rectangle {
         id: panel
         anchors {
@@ -440,421 +469,487 @@ Rectangle {
         radius: 20
         color: Theme.bg
         border.width: 1
-        border.color: Theme.card
+        border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
 
-        // Cegah klik pada panel menutup modal
         MouseArea { anchors.fill: parent }
 
-        Text {
-          id: headerIcon
-          anchors { top: parent.top; left: parent.left; topMargin: 18; leftMargin: 18 }
-          text: "auto_awesome"
-          font.family: "Material Symbols Rounded"
-          font.pixelSize: 22
-          color: Theme.accent
-        }
-
-        Text {
-          id: headerTitle
-          anchors { top: parent.top; left: headerIcon.right; topMargin: 16; leftMargin: 8 }
-          text: "Pusat Kontrol"
-          color: Theme.fg
-          font.pixelSize: 16
-          font.weight: Font.DemiBold
-        }
-
-        Text {
-          id: headerHint
-          anchors { top: headerTitle.bottom; left: headerTitle.left; topMargin: 1 }
-          text: "Klik di luar atau tekan Esc untuk menutup"
-          color: Theme.dim
-          font.pixelSize: 10
-        }
-
-        IconChip {
-          anchors { top: parent.top; right: parent.right; topMargin: 16; rightMargin: 16 }
-          icon: "close"
-          tooltip: "Tutup Pusat Kontrol"
-          buttonSize: 28
-          onClicked: hub.closeModal()
-        }
-
-        // Tab: ikon + tooltip
+        // Tab segmented: ikon + tooltip
         Row {
-          id: tabRow
-          anchors { top: headerHint.bottom; left: parent.left; topMargin: 12; leftMargin: 18 }
+          id: tabBar
+          anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 14; leftMargin: 14; rightMargin: 14 }
+          height: 36
           spacing: 6
 
-          IconChip {
-            icon: "notifications"
-            buttonSize: 28
-            active: hub.tab === "utama"
-            tooltip: "Utama — riwayat notifikasi, palet & aksi cepat"
-              + (Notifier.tracked.length > 0 ? " (" + Notifier.tracked.length + ")" : "")
-            onClicked: hub.tab = "utama"
-          }
+          Repeater {
+            model: hub.tabs
 
-          IconChip {
-            icon: "wallpaper"
-            buttonSize: 28
-            active: hub.tab === "wallpaper"
-            tooltip: "Wallpaper — online, lokal, favorit & slideshow"
-            onClicked: hub.openWallpaperTab()
-          }
+            Rectangle {
+              id: tabBtn
+              required property var modelData
+              width: (tabBar.width - tabBar.spacing * (hub.tabs.length - 1)) / hub.tabs.length
+              height: 36
+              radius: 10
+              color: hub.tab === modelData.value
+                ? Theme.accent
+                : (tabMouse.containsMouse
+                  ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.10)
+                  : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55))
+              border.width: hub.tab === modelData.value ? 0 : 1
+              border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.06)
 
-          IconChip {
-            icon: "monitor_heart"
-            buttonSize: 28
-            active: hub.tab === "sistem"
-            tooltip: "Sistem — audio, jaringan, profil daya & ringkasan"
-            onClicked: {
-              hub.notice = ""
-              hub.tab = "sistem"
+              Text {
+                anchors.centerIn: parent
+                text: tabBtn.modelData.icon
+                font.family: "Material Symbols Rounded"
+                font.pixelSize: 19
+                color: hub.tab === tabBtn.modelData.value ? Theme.bg : Theme.fg
+              }
+
+              MouseArea {
+                id: tabMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: hub.selectTab(tabBtn.modelData.value)
+              }
+
+              HoverTip {
+                anchorItem: tabBtn
+                text: tabBtn.modelData.tip
+                visible: tabMouse.containsMouse
+              }
             }
+          }
+        }
+
+        Item {
+          id: headingRow
+          anchors { top: tabBar.bottom; left: parent.left; right: parent.right; topMargin: 14; leftMargin: 16; rightMargin: 14 }
+          height: 28
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: hub.tabTitle
+            color: Theme.fg
+            font.pixelSize: 18
+            font.weight: Font.DemiBold
+          }
+
+          IconChip {
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            icon: "close"
+            tooltip: "Tutup Pusat Kontrol"
+            buttonSize: 26
+            onClicked: hub.closeModal()
           }
         }
 
         Item {
           id: contentArea
           anchors {
-            top: tabRow.bottom; left: parent.left; right: parent.right; bottom: parent.bottom
-            topMargin: 12; leftMargin: 18; rightMargin: 18; bottomMargin: 16
+            top: headingRow.bottom; left: parent.left; right: parent.right; bottom: parent.bottom
+            topMargin: 10; leftMargin: 14; rightMargin: 14; bottomMargin: 14
           }
 
-          // Tab Utama: notifikasi (menu utama), palet, dan aksi cepat
+          // ================= TAB UTAMA =================
           Item {
             id: homeTab
             visible: hub.tab === "utama"
             anchors.fill: parent
 
-            Text {
-              id: notifTitle
-              anchors { top: parent.top; left: parent.left }
-              text: "Notifikasi"
-              color: Theme.fg
-              font.pixelSize: 13
-              font.weight: Font.DemiBold
-            }
-
-            Flow {
-              id: notifControls
-              anchors { top: notifTitle.bottom; left: parent.left; right: parent.right; topMargin: 8 }
-              spacing: 6
-
-              IconChip {
-                icon: Notifier.dnd ? "notifications_off" : "notifications_active"
-                active: Notifier.dnd
-                tooltip: "Do Not Disturb: " + (Notifier.dnd ? "Ya (klik untuk matikan)" : "Tidak (klik untuk aktifkan)")
-                onClicked: Notifier.toggleDnd()
-              }
-
-              IconChip {
-                icon: "delete_sweep"
-                tooltip: "Bersihkan semua notifikasi"
-                onClicked: Notifier.clearAll()
-              }
-
-              IconChip {
-                icon: "schedule"
-                active: Notifier.dndSchedule
-                tooltip: "DND otomatis 22:00–07:00: " + (Notifier.dndSchedule ? "Ya" : "Tidak")
-                onClicked: Notifier.setDndSchedule(!Notifier.dndSchedule)
-              }
-
-              Repeater {
-                model: Notifier.mutedApps
-                IconChip {
-                  required property string modelData
-                  icon: "notifications_off"
-                  active: true
-                  tooltip: "Aplikasi dibisukan: " + modelData + " (klik untuk unmute)"
-                  onClicked: Notifier.toggleAppMute(modelData)
-                }
-              }
-            }
-            // Riwayat notifikasi (terbaru di atas)
             Flickable {
-              id: notifFlick
-              anchors {
-                top: notifControls.bottom; left: parent.left; right: parent.right; bottom: paletteSection.top
-                topMargin: 10; bottomMargin: 14
-              }
+              id: homeFlick
+              anchors.fill: parent
               contentWidth: width
-              contentHeight: notifCol.implicitHeight
+              contentHeight: homeCol.implicitHeight
               clip: true
               boundsBehavior: Flickable.StopAtBounds
 
               Column {
-                id: notifCol
-                width: notifFlick.width
-                spacing: 8
+                id: homeCol
+                width: homeFlick.width
+                spacing: 12
 
-                Text {
-                  visible: Notifier.history.length === 0 && Notifier.persistedOnly.length === 0
-                  text: "Tidak ada notifikasi"
-                  color: Theme.dim
-                  font.pixelSize: 11
-                }
+                SectionCard {
+                  title: "Cepat"
 
-                Repeater {
-                  model: Notifier.history
+                  Item {
+                    width: parent.width
+                    height: 30
 
-                  NotificationCard {
-                    required property var modelData
-                    notification: modelData
-                    width: notifCol.width
+                    Row {
+                      anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                      spacing: 6
+
+                      IconChip {
+                        icon: Notifier.dnd ? "notifications_off" : "notifications_active"
+                        active: Notifier.dnd
+                        tooltip: "Do Not Disturb: " + (Notifier.dnd ? "Ya (klik untuk matikan)" : "Tidak (klik untuk aktifkan)")
+                        onClicked: Notifier.toggleDnd()
+                      }
+
+                      Repeater {
+                        model: hub.quickActions
+
+                        IconChip {
+                          required property var modelData
+                          icon: modelData.icon
+                          tooltip: modelData.tooltip
+                          onClicked: hub.runQuick(modelData.cmd)
+                        }
+                      }
+                    }
+
+                    Text {
+                      anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                      visible: hub.hasBattery
+                      text: "Baterai " + hub.batteryPercent + "%"
+                      color: Theme.dim
+                      font.pixelSize: 11
+                    }
+                  }
+
+                  Column {
+                    width: parent.width
+                    spacing: 4
+
+                    Row {
+                      width: parent.width
+                      spacing: 6
+
+                      Text { text: "Volume"; color: Theme.dim; font.pixelSize: 10 }
+                      Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: hub.volumePercent + "%"
+                        color: Theme.dim
+                        font.pixelSize: 10
+                      }
+                    }
+
+                    Item {
+                      id: volSlider
+                      width: parent.width
+                      height: 18
+
+                      Rectangle {
+                        id: volTrack
+                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                        height: 6
+                        radius: 3
+                        color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.10)
+
+                        Rectangle {
+                          width: parent.width * Math.max(0, Math.min(1, (hub.sinkAudio?.volume ?? 0)))
+                          height: parent.height
+                          radius: 3
+                          color: Theme.accent
+                        }
+                      }
+
+                      Rectangle {
+                        width: 12; height: 12; radius: 6
+                        color: Theme.accent
+                        visible: false
+                      }
+
+                      Rectangle {
+                        width: 12; height: 12; radius: 6
+                        color: Theme.accent
+                        x: Math.max(0, Math.min(volTrack.width - width, volTrack.width * Math.max(0, Math.min(1, (hub.sinkAudio?.volume ?? 0))) - width / 2))
+                        anchors.verticalCenter: parent.verticalCenter
+                      }
+
+                      MouseArea {
+                        anchors.fill: parent
+                        enabled: !!hub.sinkAudio
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onPressed: mouse => hub.setVolumeFromX(mouse.x, volTrack.width)
+                        onPositionChanged: mouse => {
+                          if (pressed) hub.setVolumeFromX(mouse.x, volTrack.width)
+                        }
+                      }
+                    }
                   }
                 }
 
-                Repeater {
-                  model: Notifier.persistedOnly
+                SectionCard {
+                  title: "Notifikasi"
 
-                  SavedNotificationCard {
-                    required property var modelData
-                    record: modelData
-                    width: notifCol.width
+                  Item {
+                    width: parent.width
+                    height: 28
+
+                    PanelChip {
+                      anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                      text: "DND otomatis 22:00–07:00"
+                      active: Notifier.dndSchedule
+                      tooltip: "DND otomatis 22:00–07:00: " + (Notifier.dndSchedule ? "Ya" : "Tidak")
+                      onClicked: Notifier.setDndSchedule(!Notifier.dndSchedule)
+                    }
+
+                    IconChip {
+                      anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                      icon: "delete_sweep"
+                      buttonSize: 28
+                      tooltip: "Bersihkan semua notifikasi"
+                      onClicked: Notifier.clearAll()
+                    }
+                  }
+
+                  Flow {
+                    visible: (Notifier.mutedApps ?? []).length > 0
+                    width: parent.width
+                    spacing: 6
+
+                    Repeater {
+                      model: Notifier.mutedApps
+                      PanelChip {
+                        required property string modelData
+                        text: "Bisu: " + modelData
+                        active: true
+                        tooltip: "Aplikasi dibisukan: " + modelData + " (klik untuk unmute)"
+                        onClicked: Notifier.toggleAppMute(modelData)
+                      }
+                    }
+                  }
+
+                  Text {
+                    visible: Notifier.history.length === 0 && Notifier.persistedOnly.length === 0
+                    text: "Tidak ada notifikasi"
+                    color: Theme.dim
+                    font.pixelSize: 11
+                  }
+
+                  Repeater {
+                    model: Notifier.history
+
+                    NotificationCard {
+                      required property var modelData
+                      notification: modelData
+                      cardColor: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.62)
+                      width: parent.width
+                    }
+                  }
+
+                  Repeater {
+                    model: Notifier.persistedOnly
+
+                    SavedNotificationCard {
+                      required property var modelData
+                      record: modelData
+                      cardColor: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.45)
+                      width: parent.width
+                    }
+                  }
+                }
+
+                SectionCard {
+                  title: "Tampilan"
+
+                  Flow {
+                    width: parent.width
+                    spacing: 6
+
+                    Repeater {
+                      model: hub.modes
+                      IconChip {
+                        required property var modelData
+                        icon: modelData.icon
+                        active: Theme.matugenMode === modelData.value
+                        tooltip: "Mode palette: " + modelData.label
+                        onClicked: hub.setMode(modelData.value)
+                      }
+                    }
+
+                    PanelChip {
+                      text: "Jadwal 06:00–18:00"
+                      active: Theme.autoThemeSchedule
+                      tooltip: "Jadwal tema otomatis: " + (Theme.autoThemeSchedule ? "Ya" : "Tidak")
+                      onClicked: hub.toggleThemeSchedule()
+                    }
+                  }
+
+                  Flow {
+                    width: parent.width
+                    spacing: 6
+
+                    Repeater {
+                      model: hub.schemes
+                      PanelChip {
+                        required property var modelData
+                        text: modelData.label
+                        active: Theme.matugenType === modelData.value
+                        onClicked: hub.setScheme(modelData.value)
+                      }
+                    }
+                  }
+
+                  Rectangle {
+                    id: autoWallButton
+                    width: parent.width
+                    height: 36
+                    radius: 18
+                    color: Theme.autoWallpaperPalette
+                      ? Theme.accent
+                      : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55)
+                    border.width: Theme.autoWallpaperPalette ? 0 : 1
+                    border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
+
+                    Text {
+                      anchors.centerIn: parent
+                      text: "Ikuti wallpaper"
+                      color: Theme.autoWallpaperPalette ? Theme.bg : Theme.fg
+                      font.pixelSize: 12
+                      font.weight: Font.DemiBold
+                    }
+
+                    MouseArea {
+                      anchors.fill: parent
+                      hoverEnabled: true
+                      cursorShape: Qt.PointingHandCursor
+                      onClicked: hub.toggleAuto()
+                    }
                   }
                 }
               }
             }
-
-              // Palet: mode, skema matugen, dan ikuti wallpaper
-              Column {
-                id: paletteSection
-                anchors { left: parent.left; right: parent.right; bottom: quickSection.top; bottomMargin: 14 }
-                spacing: 8
-
-                Text {
-                  text: "Palet"
-                  color: Theme.fg
-                  font.pixelSize: 13
-                  font.weight: Font.DemiBold
-                }
-
-                Flow {
-                  width: parent.width
-                  spacing: 6
-
-                  Repeater {
-                    model: hub.modes
-
-                    IconChip {
-                      required property var modelData
-                      icon: modelData.icon
-                      active: Theme.matugenMode === modelData.value
-                      tooltip: "Mode palette: " + modelData.label
-                      onClicked: hub.setMode(modelData.value)
-                    }
-                  }
-                  IconChip {
-                    icon: "wallpaper"
-                    active: Theme.autoWallpaperPalette
-                    tooltip: "Ikuti warna wallpaper: " + (Theme.autoWallpaperPalette ? "Ya" : "Tidak")
-                    onClicked: hub.toggleAuto()
-                  }
-                  IconChip {
-                    icon: "schedule"
-                    active: Theme.autoThemeSchedule
-                    tooltip: "Jadwal tema otomatis (06–18 terang): " + (Theme.autoThemeSchedule ? "Ya" : "Tidak")
-                    onClicked: hub.toggleThemeSchedule()
-                  }
-                }
-
-                Flow {
-                  width: parent.width
-                  spacing: 6
-
-                  Repeater {
-                    model: hub.schemes
-
-                    PanelChip {
-                      required property var modelData
-                      text: modelData.label
-                      active: Theme.matugenType === modelData.value
-                      onClicked: hub.setScheme(modelData.value)
-                    }
-                  }
-                }
-              }
-
-              // Aksi cepat: buka aplikasi atau kunci layar
-              Column {
-                id: quickSection
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                spacing: 8
-
-                Text {
-                  text: "Aksi Cepat"
-                  color: Theme.fg
-                  font.pixelSize: 13
-                  font.weight: Font.DemiBold
-                }
-
-                Row {
-                  spacing: 8
-
-                  Repeater {
-                    model: hub.quickActions
-
-                    IconChip {
-                      required property var modelData
-                      icon: modelData.icon
-                      tooltip: modelData.tooltip
-                      buttonSize: 42
-                      onClicked: hub.runQuick(modelData.cmd)
-                    }
-                  }
-                }
-              }
           }
 
-          // Tab Sistem: audio, jaringan, bluetooth, profil daya, baterai, ringkasan
-          SystemPanel {
-            visible: hub.tab === "sistem"
-            anchors.fill: parent
-          }
-
-          // Tab Wallpaper Online (daftar baru dimuat saat tab ini dibuka)
+          // ================= TAB WALLPAPER =================
           Item {
             id: wallpaperTab
             visible: hub.tab === "wallpaper"
             anchors.fill: parent
 
-            IconChip {
-              id: refreshBtn
-              anchors { top: parent.top; right: parent.right }
-              icon: "refresh"
-              buttonSize: 28
-              tooltip: "Muat ulang daftar wallpaper"
-              onClicked: {
-                if (hub.source === "local") {
-                  LocalWallpapers.scan()
-                  hub.buildLocalResults(queryInput.text)
-                } else {
-                  hub.search(queryInput.text, true)
-                }
-              }
-            }
-            Text {
-              id: wallpaperTitle
-              anchors { left: parent.left; verticalCenter: refreshBtn.verticalCenter }
-              text: hub.source === "local" ? "Wallpaper Lokal" : "Wallpaper Online"
-              color: Theme.fg
-              font.pixelSize: 13
-              font.weight: Font.DemiBold
-            }
+            Column {
+              id: wpTop
+              anchors { top: parent.top; left: parent.left; right: parent.right }
+              spacing: 10
 
-            Flow {
-              id: sourceFlow
-              anchors { top: refreshBtn.bottom; left: parent.left; right: parent.right; topMargin: 8 }
-              spacing: 6
+              SectionCard {
+                title: "Sumber"
 
-              Repeater {
-                model: hub.sources
+                Flow {
+                  width: parent.width
+                  spacing: 6
 
-                PanelChip {
-                  required property var modelData
-                  text: modelData.label
-                  active: hub.source === modelData.value
-                  onClicked: hub.setSource(modelData.value)
-                }
-              }
-            }
-
-            Row {
-              id: searchRow
-              anchors { top: sourceFlow.bottom; left: parent.left; right: parent.right; topMargin: 8 }
-              height: 34
-              spacing: 8
-
-              Rectangle {
-                width: parent.width - 42
-                height: 34
-                radius: 12
-                color: Theme.card
-                border.width: 1
-                border.color: queryInput.activeFocus ? Theme.accent : "transparent"
-
-                TextInput {
-                  id: queryInput
-                  anchors.fill: parent
-                  anchors { leftMargin: 12; rightMargin: 12 }
-                  verticalAlignment: TextInput.AlignVCenter
-                  color: Theme.fg
-                  font.pixelSize: 12
-                  selectionColor: Theme.accent
-                  selectedTextColor: Theme.bg
-                  clip: true
-                  onAccepted: hub.search(queryInput.text)
-                  Keys.onEscapePressed: hub.closeModal()
+                  Repeater {
+                    model: hub.sources
+                    PanelChip {
+                      required property var modelData
+                      text: modelData.label
+                      active: hub.source === modelData.value
+                      onClicked: hub.setSource(modelData.value)
+                    }
+                  }
                 }
 
-                // Placeholder pencarian (TextInput tidak punya placeholderTextColor)
-                Text {
-                  anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
-                  visible: queryInput.text.length === 0
-                  text: "Cari wallpaper (mis. anime, nature)..."
-                  color: Theme.dim
-                  font.pixelSize: 12
-                }
-              }
+                Rectangle {
+                  width: parent.width
+                  height: 34
+                  radius: 10
+                  color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55)
+                  border.width: 1
+                  border.color: queryInput.activeFocus ? Theme.accent : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.06)
 
-              IconChip {
-                icon: "search"
-                buttonSize: 34
-                tooltip: "Cari wallpaper"
-                onClicked: hub.search(queryInput.text)
-              }
-            }
+                  TextInput {
+                    id: queryInput
+                    anchors { left: parent.left; leftMargin: 12; right: parent.right; rightMargin: 42; verticalCenter: parent.verticalCenter }
+                    color: Theme.fg
+                    font.pixelSize: 12
+                    selectionColor: Theme.accent
+                    selectedTextColor: Theme.bg
+                    clip: true
+                    onAccepted: hub.search(queryInput.text)
+                    Keys.onEscapePressed: hub.closeModal()
+                  }
 
-            Flow {
-              id: sortFlow
-              anchors { top: searchRow.bottom; left: parent.left; right: parent.right; topMargin: 8 }
-              spacing: 6
+                  Text {
+                    anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+                    visible: queryInput.text.length === 0
+                    text: "Cari wallpaper..."
+                    color: Theme.dim
+                    font.pixelSize: 12
+                  }
 
-              Repeater {
-                model: hub.sorts
-
-                PanelChip {
-                  required property var modelData
-                  text: modelData.label
-                  active: hub.sort === modelData.value
-                  onClicked: {
-                    hub.sort = modelData.value
-                    hub.search(queryInput.text)
+                  IconChip {
+                    anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                    icon: "search"
+                    buttonSize: 26
+                    tooltip: "Cari wallpaper"
+                    onClicked: hub.search(queryInput.text)
                   }
                 }
               }
-            }
 
-            Flow {
-              id: slideFlow
-              anchors { top: sortFlow.bottom; left: parent.left; right: parent.right; topMargin: 8 }
-              spacing: 6
+              SectionCard {
+                title: "Urutan"
 
-              IconChip {
-                icon: "slideshow"
-                active: LocalWallpapers.slideshowEnabled
-                tooltip: "Slideshow wallpaper lokal: " + (LocalWallpapers.slideshowEnabled ? "Ya" : "Tidak")
-                onClicked: LocalWallpapers.slideshowEnabled = !LocalWallpapers.slideshowEnabled
-              }
+                Flow {
+                  width: parent.width
+                  spacing: 6
 
-              IconChip {
-                icon: "timer"
-                tooltip: "Interval slideshow: " + LocalWallpapers.slideshowMinutes + " menit (klik untuk ganti)"
-                onClicked: {
-                  const opts = [5, 15, 60]
-                  const i = opts.indexOf(LocalWallpapers.slideshowMinutes)
-                  LocalWallpapers.slideshowMinutes = opts[(i + 1) % opts.length]
+                  Repeater {
+                    model: hub.sorts
+                    PanelChip {
+                      required property var modelData
+                      text: modelData.label
+                      active: hub.sort === modelData.value
+                      onClicked: {
+                        hub.sort = modelData.value
+                        hub.search(queryInput.text)
+                      }
+                    }
+                  }
                 }
               }
             }
 
             Text {
               id: statusText
-              anchors { top: slideFlow.bottom; left: parent.left; right: parent.right; topMargin: 6 }
+              anchors { top: wpTop.bottom; left: parent.left; right: parent.right; topMargin: 6 }
               height: 14
               text: hub.statusText
+              color: Theme.dim
+              font.pixelSize: 10
+              elide: Text.ElideRight
+            }
+
+            SectionCard {
+              id: slideshowSection
+              anchors { bottom: wpHint.top; bottomMargin: 8 }
+              title: "Slideshow lokal"
+
+              Flow {
+                width: parent.width
+                spacing: 6
+
+                PanelChip {
+                  text: "Mati"
+                  active: !LocalWallpapers.slideshowEnabled
+                  onClicked: LocalWallpapers.slideshowEnabled = false
+                }
+
+                Repeater {
+                  model: [5, 15, 60]
+                  PanelChip {
+                    required property int modelData
+                    text: modelData + " menit"
+                    active: LocalWallpapers.slideshowEnabled && LocalWallpapers.slideshowMinutes === modelData
+                    onClicked: {
+                      LocalWallpapers.slideshowMinutes = modelData
+                      LocalWallpapers.slideshowEnabled = true
+                    }
+                  }
+                }
+              }
+            }
+
+            Text {
+              id: wpHint
+              anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+              height: 16
+              text: "Cache online 10 menit • Alpha Coders memerlukan API key"
               color: Theme.dim
               font.pixelSize: 10
               elide: Text.ElideRight
@@ -863,13 +958,13 @@ Rectangle {
             GridView {
               id: wallpaperGrid
               readonly property real gap: 10
-              readonly property int cols: width < 460 ? 1 : 2
+              readonly property int cols: 2
 
-              anchors { top: statusText.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; topMargin: 6 }
+              anchors { top: statusText.bottom; left: parent.left; right: parent.right; bottom: slideshowSection.top; topMargin: 4; bottomMargin: 8 }
               clip: true
               boundsBehavior: Flickable.StopAtBounds
               cellWidth: width / cols
-              cellHeight: (cellWidth - gap) * 0.5625 + 36
+              cellHeight: (cellWidth - gap) * 0.5625 + gap
               model: hub.results
 
               delegate: Rectangle {
@@ -879,36 +974,29 @@ Rectangle {
                 height: wallpaperGrid.cellHeight - wallpaperGrid.gap
                 radius: 12
                 color: Theme.card
-                border.width: hub.appliedId === tile.modelData.id ? 2 : 1
-                border.color: hub.appliedId === tile.modelData.id ? Theme.accent : Theme.card
+                clip: true
 
                 Image {
-                  anchors {
-                    top: parent.top; left: parent.left; right: parent.right
-                    topMargin: 6; leftMargin: 6; rightMargin: 6
-                  }
-                  height: parent.height - 28
+                  anchors.fill: parent
                   source: tile.modelData.thumb
                   fillMode: Image.PreserveAspectCrop
                   asynchronous: true
                   sourceSize { width: 480; height: 270 }
                 }
 
-                Text {
-                  anchors { left: parent.left; bottom: parent.bottom; leftMargin: 8; bottomMargin: 5; right: parent.right; rightMargin: 34 }
-                  text: tile.modelData.source === "local"
-                    ? (tile.modelData.name ?? "Lokal")
-                    : tile.modelData.resolution
-                  color: Theme.dim
-                  font.pixelSize: 10
-                  elide: Text.ElideRight
+                Rectangle {
+                  anchors.fill: parent
+                  radius: 12
+                  color: "transparent"
+                  border.width: hub.appliedId === tile.modelData.id ? 2 : 1
+                  border.color: hub.appliedId === tile.modelData.id
+                    ? Theme.accent
+                    : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
                 }
 
-                // Overlay status saat wallpaper sedang diterapkan
                 Rectangle {
                   visible: hub.applyingId === tile.modelData.id
                   anchors.fill: parent
-                  radius: 12
                   color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.7)
 
                   Row {
@@ -935,19 +1023,32 @@ Rectangle {
                   onClicked: hub.applyWallpaper(tile.modelData)
                 }
 
-                // Favorit khusus wallpaper lokal
                 IconChip {
                   visible: tile.modelData.source === "local"
-                  anchors { top: parent.top; right: parent.right; topMargin: 10; rightMargin: 10 }
+                  anchors { top: parent.top; right: parent.right; topMargin: 8; rightMargin: 8 }
                   readonly property bool fav: (LocalWallpapers.favorites ?? []).indexOf(tile.modelData.path) !== -1
-                  icon: fav ? "favorite" : "favorite_border"
+                  icon: fav ? "star" : "star_border"
                   tooltip: fav ? "Hapus dari favorit" : "Tambah ke favorit"
                   active: fav
-                  buttonSize: 24
+                  buttonSize: 26
                   onClicked: LocalWallpapers.toggleFavorite(tile.modelData.path)
                 }
               }
             }
+
+            Text {
+              anchors.centerIn: wallpaperGrid
+              visible: hub.loading
+              text: "Memuat wallpaper..."
+              color: Theme.dim
+              font.pixelSize: 11
+            }
+          }
+
+          // ================= TAB SISTEM =================
+          SystemPanel {
+            visible: hub.tab === "sistem"
+            anchors.fill: parent
           }
         }
       }

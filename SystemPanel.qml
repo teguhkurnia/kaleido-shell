@@ -137,6 +137,15 @@ Item {
   property string diskText: ""
   property var temps: []
   property var topProcs: []
+  property int ramPercent: 0
+  property int diskPercent: 0
+
+  function powerLabel(value) {
+    if (value === "performance") return "Performa"
+    if (value === "balanced") return "Seimbang"
+    if (value === "power-saver") return "Hemat"
+    return value
+  }
 
   function formatUptime(sec) {
     const s = Math.max(0, Math.floor(sec))
@@ -200,12 +209,30 @@ Item {
     stdout: StdioCollector {
       onStreamFinished: {
         const p = text.trim().split(/\s+/)
-        if (p.length >= 3) panel.diskText = p[1] + " / " + p[0] + " (" + p[2] + ")"
-        else panel.diskText = ""
+        if (p.length >= 3) {
+          panel.diskText = p[1] + " / " + p[0] + " (" + p[2] + ")"
+          panel.diskPercent = parseInt(p[2], 10) || 0
+        } else {
+          panel.diskText = ""
+          panel.diskPercent = 0
+        }
       }
     }
     onExited: (exitCode, exitStatus) => {
-      if (exitCode !== 0) panel.diskText = ""
+      if (exitCode !== 0) {
+        panel.diskText = ""
+        panel.diskPercent = 0
+      }
+    }
+  }
+
+  FileView {
+    id: memInfo
+    path: "/proc/meminfo"
+    onLoaded: {
+      const t = text().match(/MemTotal:\s+(\d+)/)
+      const a = text().match(/MemAvailable:\s+(\d+)/)
+      if (t && a) panel.ramPercent = Math.round(100 - 100 * Number(a[1]) / Number(t[1]))
     }
   }
 
@@ -284,6 +311,7 @@ Item {
     onTriggered: {
       uptimeFile.reload()
       loadFile.reload()
+      memInfo.reload()
       if (!diskProc.running) diskProc.running = true
     }
   }
@@ -318,20 +346,13 @@ Item {
     Column {
       id: col
       width: flick.width
-      spacing: 14
+      spacing: 12
 
-      // Audio
-      Column {
-        visible: panel.hasAudio
-        width: parent.width
-        spacing: 6
-
-        Text { text: "Audio"; color: Theme.fg; font.pixelSize: 13; font.weight: Font.DemiBold }
-
-        Text { visible: panel.audioSinks.length > 0; text: "Output"; color: Theme.dim; font.pixelSize: 10 }
+      SectionCard {
+        visible: panel.audioSinks.length > 0
+        title: "Output audio"
 
         Flow {
-          visible: panel.audioSinks.length > 0
           width: parent.width
           spacing: 6
 
@@ -345,11 +366,13 @@ Item {
             }
           }
         }
+      }
 
-        Text { visible: panel.audioSources.length > 0; text: "Input"; color: Theme.dim; font.pixelSize: 10 }
+      SectionCard {
+        visible: panel.audioSources.length > 0
+        title: "Input audio"
 
         Flow {
-          visible: panel.audioSources.length > 0
           width: parent.width
           spacing: 6
 
@@ -365,149 +388,147 @@ Item {
         }
       }
 
-      // Wi-Fi (disembunyikan bila tidak ada perangkat Wi-Fi)
-      Column {
-        visible: panel.hasWifi
-        width: parent.width
-        spacing: 6
+      // Jaringan & Bluetooth: hanya tampil jika perangkat/adaptor tersedia
+      SectionCard {
+        visible: panel.hasWifi || panel.hasBluetooth
+        title: "Jaringan dan Bluetooth"
 
-        Text { text: "Wi-Fi"; color: Theme.fg; font.pixelSize: 13; font.weight: Font.DemiBold }
-
-        Flow {
+        Column {
           width: parent.width
-          spacing: 6
+          spacing: 8
 
-          PanelChip {
-            icon: Networking.wifiEnabled ? "wifi" : "wifi_off"
-            active: Networking.wifiEnabled
-            tooltip: "Wi-Fi: " + (Networking.wifiEnabled ? "Ya" : "Tidak")
-            onClicked: panel.toggleWifi()
-          }
-          PanelChip {
-            icon: "radar"
-            active: !!panel.wifiDevice?.scannerEnabled
-            tooltip: "Scan Wi-Fi: " + (panel.wifiDevice?.scannerEnabled ? "Ya" : "Tidak")
-            onClicked: panel.toggleWifiScan()
-          }
-        }
+          Column {
+            visible: panel.hasWifi
+            width: parent.width
+            spacing: 6
 
-        Flow {
-          width: parent.width
-          spacing: 6
+            Flow {
+              width: parent.width
+              spacing: 6
 
-          Repeater {
-            model: panel.wifiNetworks
-            PanelChip {
-              required property var modelData
-              readonly property int signal: Math.round((modelData?.signalStrength ?? 0) * 100)
-              text: String(modelData?.name ?? "") + (signal > 0 ? " • " + signal + "%" : "")
-              active: !!modelData?.connected
-              tooltip: "Wi-Fi: " + String(modelData?.name ?? "")
-                + (modelData?.connected ? " (tersambung — klik untuk putus)" : " (klik untuk sambung)")
-              onClicked: panel.chooseWifi(modelData)
-            }
-          }
-        }
-
-        Row {
-          visible: panel.wifiSelected !== null
-          spacing: 6
-
-          Rectangle {
-            width: 190
-            height: 28
-            radius: 12
-            color: Theme.card
-            border.width: 1
-            border.color: wifiPassInput.activeFocus ? Theme.accent : "transparent"
-
-            TextInput {
-              id: wifiPassInput
-              anchors.fill: parent
-              anchors { leftMargin: 10; rightMargin: 10 }
-              verticalAlignment: TextInput.AlignVCenter
-              color: Theme.fg
-              font.pixelSize: 12
-              echoMode: TextInput.Password
-              selectionColor: Theme.accent
-              selectedTextColor: Theme.bg
-              onTextChanged: panel.wifiPassword = text
-              onAccepted: panel.submitWifiPassword()
-              Keys.onEscapePressed: { panel.wifiSelected = null; panel.wifiPassword = "" }
+              PanelChip {
+                icon: Networking.wifiEnabled ? "wifi" : "wifi_off"
+                active: Networking.wifiEnabled
+                tooltip: "Wi-Fi: " + (Networking.wifiEnabled ? "Ya" : "Tidak")
+                onClicked: panel.toggleWifi()
+              }
+              PanelChip {
+                icon: "radar"
+                active: !!panel.wifiDevice?.scannerEnabled
+                tooltip: "Scan Wi-Fi: " + (panel.wifiDevice?.scannerEnabled ? "Ya" : "Tidak")
+                onClicked: panel.toggleWifiScan()
+              }
             }
 
-            Text {
-              anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
-              visible: wifiPassInput.text.length === 0
-              text: "Sandi Wi-Fi: " + String(panel.wifiSelected?.name ?? "")
-              color: Theme.dim
-              font.pixelSize: 11
-              elide: Text.ElideRight
-              width: parent.width - 20
+            Flow {
+              width: parent.width
+              spacing: 6
+
+              Repeater {
+                model: panel.wifiNetworks
+                PanelChip {
+                  required property var modelData
+                  readonly property int signal: Math.round((modelData?.signalStrength ?? 0) * 100)
+                  text: String(modelData?.name ?? "") + (signal > 0 ? " • " + signal + "%" : "")
+                  active: !!modelData?.connected
+                  tooltip: "Wi-Fi: " + String(modelData?.name ?? "")
+                    + (modelData?.connected ? " (tersambung — klik untuk putus)" : " (klik untuk sambung)")
+                  onClicked: panel.chooseWifi(modelData)
+                }
+              }
+            }
+
+            Row {
+              visible: panel.wifiSelected !== null
+              width: parent.width
+              spacing: 6
+
+              Rectangle {
+                width: parent.width - 70
+                height: 30
+                radius: 10
+                color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55)
+                border.width: 1
+                border.color: wifiPassInput.activeFocus ? Theme.accent : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
+
+                TextInput {
+                  id: wifiPassInput
+                  anchors { left: parent.left; leftMargin: 10; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                  color: Theme.fg
+                  font.pixelSize: 12
+                  echoMode: TextInput.Password
+                  selectionColor: Theme.accent
+                  selectedTextColor: Theme.bg
+                  onTextChanged: panel.wifiPassword = text
+                  onAccepted: panel.submitWifiPassword()
+                  Keys.onEscapePressed: { panel.wifiSelected = null; panel.wifiPassword = "" }
+                }
+
+                Text {
+                  anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+                  visible: wifiPassInput.text.length === 0
+                  text: "Sandi Wi-Fi"
+                  color: Theme.dim
+                  font.pixelSize: 11
+                }
+              }
+
+              PanelChip {
+                icon: "login"
+                active: true
+                tooltip: "Hubungkan ke Wi-Fi"
+                onClicked: panel.submitWifiPassword()
+              }
             }
           }
 
-          PanelChip {
-            icon: "login"
-            active: true
-            tooltip: "Hubungkan ke Wi-Fi"
-            onClicked: panel.submitWifiPassword()
+          Column {
+            visible: panel.hasBluetooth
+            width: parent.width
+            spacing: 6
+
+            Flow {
+              width: parent.width
+              spacing: 6
+
+              PanelChip {
+                icon: panel.btAdapter?.enabled ? "bluetooth" : "bluetooth_disabled"
+                active: !!panel.btAdapter?.enabled
+                tooltip: "Bluetooth: " + (panel.btAdapter?.enabled ? "Ya" : "Tidak")
+                onClicked: panel.toggleBt()
+              }
+              PanelChip {
+                icon: "radar"
+                active: !!panel.btAdapter?.discovering
+                enabled: !!panel.btAdapter?.enabled
+                tooltip: "Scan Bluetooth: " + (panel.btAdapter?.discovering ? "Ya" : "Tidak")
+                onClicked: panel.toggleBtScan()
+              }
+            }
+
+            Flow {
+              width: parent.width
+              spacing: 6
+
+              Repeater {
+                model: panel.btDevices
+                PanelChip {
+                  required property var modelData
+                  text: panel.btName(modelData) + (modelData?.connected ? " (tersambung)" : "")
+                  active: !!modelData?.connected
+                  tooltip: "Bluetooth: " + panel.btName(modelData)
+                    + (modelData?.connected ? " (klik untuk putus)" : " (klik untuk sambung)")
+                  onClicked: panel.toggleBtDevice(modelData)
+                }
+              }
+            }
           }
         }
       }
 
-      // Bluetooth (disembunyikan bila tidak ada adapter)
-      Column {
-        visible: panel.hasBluetooth
-        width: parent.width
-        spacing: 6
-
-        Text { text: "Bluetooth"; color: Theme.fg; font.pixelSize: 13; font.weight: Font.DemiBold }
-
-        Flow {
-          width: parent.width
-          spacing: 6
-
-          PanelChip {
-            icon: panel.btAdapter?.enabled ? "bluetooth" : "bluetooth_disabled"
-            active: !!panel.btAdapter?.enabled
-            tooltip: "Bluetooth: " + (panel.btAdapter?.enabled ? "Ya" : "Tidak")
-            onClicked: panel.toggleBt()
-          }
-          PanelChip {
-            icon: "radar"
-            active: !!panel.btAdapter?.discovering
-            enabled: !!panel.btAdapter?.enabled
-            tooltip: "Scan Bluetooth: " + (panel.btAdapter?.discovering ? "Ya" : "Tidak")
-            onClicked: panel.toggleBtScan()
-          }
-        }
-
-        Flow {
-          width: parent.width
-          spacing: 6
-
-          Repeater {
-            model: panel.btDevices
-            PanelChip {
-              required property var modelData
-              text: panel.btName(modelData) + (modelData?.connected ? " (tersambung)" : "")
-              active: !!modelData?.connected
-              tooltip: "Bluetooth: " + panel.btName(modelData)
-                + (modelData?.connected ? " (klik untuk putus)" : " (klik untuk sambung)")
-              onClicked: panel.toggleBtDevice(modelData)
-            }
-          }
-        }
-      }
-
-      // Profil daya
-      Column {
+      SectionCard {
         visible: panel.powerProfiles.length > 1
-        width: parent.width
-        spacing: 6
-
-        Text { text: "Profil Daya"; color: Theme.fg; font.pixelSize: 13; font.weight: Font.DemiBold }
+        title: "Profil daya"
 
         Flow {
           width: parent.width
@@ -517,7 +538,7 @@ Item {
             model: panel.powerProfiles
             PanelChip {
               required property string modelData
-              text: modelData
+              text: panel.powerLabel(modelData)
               active: panel.currentProfile === modelData
               onClicked: panel.setPowerProfile(modelData)
             }
@@ -525,80 +546,38 @@ Item {
         }
       }
 
-      // Baterai (hanya laptop)
-      Column {
-        visible: panel.hasBattery
-        width: parent.width
-        spacing: 6
-
-        Text { text: "Baterai"; color: Theme.fg; font.pixelSize: 13; font.weight: Font.DemiBold }
+      SectionCard {
+        title: "Ringkasan"
 
         Text {
-          text: Math.round((panel.battery?.percentage ?? 0) * 100) + "%"
-            + (panel.batteryState !== "" ? " • " + panel.batteryState : "")
-            + (panel.battery?.healthSupported ? " • Kesehatan " + Math.round(panel.battery.healthPercentage) + "%" : "")
-          color: Theme.fg
-          font.pixelSize: 11
-        }
-      }
-
-      // Ringkasan sistem
-      Column {
-        width: parent.width
-        spacing: 6
-
-        Text { text: "Ringkasan Sistem"; color: Theme.fg; font.pixelSize: 13; font.weight: Font.DemiBold }
-
-        Text {
-          text: "Uptime: " + panel.uptimeText + "  •  Load: " + panel.loadText
-          color: Theme.dim
-          font.pixelSize: 11
-        }
-
-        Text {
-          visible: panel.diskText !== ""
-          text: "Disk /: " + panel.diskText
-          color: Theme.dim
-          font.pixelSize: 11
-        }
-
-        Text {
-          visible: panel.temps.length > 0
-          text: "Suhu: " + panel.temps.map(t => t.label + " " + t.value + "°C").join("  •  ")
-          color: Theme.dim
-          font.pixelSize: 11
-          wrapMode: Text.Wrap
           width: parent.width
+          text: "Uptime " + panel.uptimeText + " • Load " + panel.loadText
+            + (panel.temps.length > 0 ? " • Suhu " + Math.round(panel.temps[0].value) + " °C" : "")
+          color: Theme.fg
+          font.pixelSize: 10
+          elide: Text.ElideRight
+        }
+
+        MeterBar { label: "RAM"; value: panel.ramPercent / 100 }
+        MeterBar { visible: panel.diskPercent > 0; label: "Disk"; value: panel.diskPercent / 100 }
+        MeterBar {
+          visible: panel.hasBattery
+          label: "Baterai"
+          value: panel.battery?.percentage ?? 0
         }
       }
 
-      // Proses teratas
-      Column {
+      SectionCard {
         visible: panel.topProcs.length > 0
-        width: parent.width
-        spacing: 4
-
-        Text { text: "Proses Teratas (CPU)"; color: Theme.fg; font.pixelSize: 13; font.weight: Font.DemiBold }
+        title: "Proses teratas"
 
         Repeater {
           model: panel.topProcs
-          Row {
+          MeterBar {
             required property var modelData
-            width: parent.width
-            spacing: 8
-
-            Text {
-              width: parent.width - 50
-              text: modelData.name
-              color: Theme.fg
-              font.pixelSize: 11
-              elide: Text.ElideRight
-            }
-            Text {
-              text: modelData.cpu.toFixed(1) + "%"
-              color: Theme.accent
-              font.pixelSize: 11
-            }
+            label: modelData.name
+            labelWidth: 82
+            value: Math.max(0, Math.min(1, modelData.cpu / 100))
           }
         }
       }

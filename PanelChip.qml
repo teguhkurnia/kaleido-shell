@@ -12,11 +12,17 @@ Rectangle {
 
   readonly property bool hasText: text.length > 0
   readonly property bool hasIcon: icon.length > 0
-  width: hasIcon && !hasText ? 30 : (22 + (hasIcon ? 22 : 0) + (hasText ? label.implicitWidth : 0))
-  height: 26
-  radius: 13
+  width: hasIcon && !hasText ? 28 : (24 + (hasIcon ? 22 : 0) + (hasText ? label.implicitWidth : 0))
+  height: 28
+  radius: 14
   opacity: enabled ? 1 : 0.55
-  color: active ? Theme.accent : (mouse.containsMouse && enabled ? Theme.dim : Theme.card)
+  color: active
+    ? Theme.accent
+    : (mouse.containsMouse && enabled
+      ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.10)
+      : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55))
+  border.width: active ? 0 : 1
+  border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.06)
 
   Row {
     anchors.centerIn: parent

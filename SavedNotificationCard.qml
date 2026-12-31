@@ -5,6 +5,7 @@ import QtQuick
 Rectangle {
   id: card
   required property var record
+  property color cardColor: Theme.card
 
   readonly property string iconSource: {
     const img = String(card.record?.image ?? "")
@@ -27,9 +28,9 @@ Rectangle {
 
   height: body.implicitHeight + 20
   radius: 14
-  color: Theme.card
+  color: cardColor
   border.width: 1
-  border.color: Theme.card
+  border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
   opacity: 0.85
 
   Column {
