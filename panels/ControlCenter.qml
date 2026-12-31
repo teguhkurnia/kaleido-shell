@@ -149,11 +149,9 @@ Rectangle {
     { label: "Alpha Coders", value: "alphacoders" }
   ]
   readonly property var tabs: [
-    { label: "Utama", value: "utama", icon: "home", tip: "Utama — kontrol cepat & notifikasi" },
-    { label: "Wallpaper", value: "wallpaper", icon: "image", tip: "Wallpaper — sumber, tampilan & slideshow" },
-    { label: "Sistem", value: "sistem", icon: "tune", tip: "Sistem — audio & ringkasan" }
+    { label: "Utama", value: "utama", icon: "home", tip: "Utama — kontrol cepat & notifikasi" }
   ]
-  readonly property string tabTitle: hub.tab === "wallpaper" ? "Wallpaper" : (hub.tab === "sistem" ? "Sistem" : "Utama")
+  readonly property string tabTitle: "Utama"
   readonly property var sinkAudio: Pipewire.defaultAudioSink?.audio ?? null
   readonly property var sourceAudio: Pipewire.defaultAudioSource?.audio ?? null
   readonly property int volumePercent: Math.round((hub.sinkAudio?.volume ?? 0) * 100)
@@ -277,21 +275,11 @@ Rectangle {
   function selectTab(value) {
     hub.wallpaperMenu = ""
     hub.showMoreMenu = false
-    if (value === "wallpaper") hub.openWallpaperTab()
-    else {
-      hub.notice = ""
-      hub.tab = value
-    }
+    hub.notice = ""
+    hub.tab = "utama"
   }
 
-  function cycleTab(delta) {
-    let idx = 0
-    for (let i = 0; i < hub.tabs.length; i++) {
-      if (hub.tabs[i].value === hub.tab) { idx = i; break }
-    }
-    const next = hub.tabs[(idx + delta + hub.tabs.length) % hub.tabs.length]
-    if (next) hub.selectTab(next.value)
-  }
+  function cycleTab(delta) {}
 
   function setVolumeFromX(x, width) {
     if (!hub.sinkAudio || width <= 0) return
@@ -308,10 +296,10 @@ Rectangle {
 
   function openTab(value) {
     hub.open = true
+    hub.tab = "utama"
     hub.notice = ""
     hub.wallpaperMenu = ""
     hub.showMoreMenu = false
-    hub.selectTab(value)
   }
 
   function openWallpaperTab() {
@@ -1047,11 +1035,12 @@ Rectangle {
 
         MouseArea { anchors.fill: parent }
 
-        // Tab segmented: ikon + tooltip
+        // Tab segmented: hanya Utama yang tersisa
         Row {
           id: tabBar
+          visible: false
           anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 14; leftMargin: 14; rightMargin: 14 }
-          height: 36
+          height: 0
           spacing: 6
 
           Repeater {
@@ -1101,7 +1090,7 @@ Rectangle {
 
         Item {
           id: headingRow
-          anchors { top: tabBar.bottom; left: parent.left; right: parent.right; topMargin: 14; leftMargin: 16; rightMargin: 14 }
+          anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 14; leftMargin: 16; rightMargin: 14 }
           height: 28
 
           Text {
@@ -1112,16 +1101,7 @@ Rectangle {
             font.weight: Font.DemiBold
           }
 
-          Text {
-            visible: hub.tab === "sistem"
-            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            text: "Uptime " + (systemPanelLoader.item ? systemPanelLoader.item.uptimeText : "-")
-            color: pal.dim
-            font.pixelSize: 11
-          }
-
           IconChip {
-            visible: hub.tab !== "sistem"
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             icon: "close"
             tooltip: "Tutup Pusat Kontrol"
@@ -1539,11 +1519,14 @@ Rectangle {
             }
           }
 
-          // ================= TAB WALLPAPER =================
-          Item {
-            id: wallpaperTab
-            visible: hub.tab === "wallpaper"
+          // Tab Wallpaper dipindah ke SettingsWindow (WallpaperPanel); blok lama nonaktif
+          Loader {
+            id: wallpaperTabLoader
+            active: false
             anchors.fill: parent
+            sourceComponent: Item {
+              id: wallpaperTab
+              anchors.fill: parent
 
             Column {
               id: wpTop
@@ -2411,15 +2394,6 @@ Rectangle {
               }
             }
           }
-
-          // ================= TAB SISTEM =================
-          Loader {
-            id: systemPanelLoader
-            active: hub.open && hub.tab === "sistem"
-            anchors.fill: parent
-            sourceComponent: SystemPanel {
-              anchors.fill: parent
-            }
           }
         }
       }

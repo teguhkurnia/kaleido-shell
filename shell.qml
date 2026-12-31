@@ -9,6 +9,8 @@ ShellRoot {
   PolkitDialog { }
   LayoutPadding { }
 
+  // Wallpaper & System dipindah ke SettingsWindow (WallpaperPanel / SystemPanel)
+
   Variants {
     model: Quickshell.screens
 

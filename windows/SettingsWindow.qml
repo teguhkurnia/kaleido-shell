@@ -4,9 +4,10 @@ import Quickshell.Wayland
 import QtQuick
 import "../services"
 import "../components"
+import "../panels"
 
 // Jendela Settings tengah (layout minimal) dengan sidebar + halaman Appearance
-// Di-lazy-load via Loader di Bar.qml; sinyal close unik agar tidak bentrok dengan Window.closed.
+// Di-lazy-load via Loader di Bar.qml; Wallpaper & System kini halaman SettingsWindow.
 PanelWindow {
   id: root
   required property var barWindow
@@ -41,8 +42,8 @@ PanelWindow {
     { key: "keyboard", label: "Keyboard & Clipboard", icon: "keyboard" },
     { section: "MANAGEMENT" },
     { key: "integrations", label: "Integrations & Apps", icon: "apps" },
-    { section: "ABOUT" },
-    { key: "about", label: "About System", icon: "info" }
+    { section: "SYSTEM" },
+    { key: "system", label: "System", icon: "monitor_heart" }
   ]
 
   screen: barWindow.screen
@@ -75,25 +76,22 @@ PanelWindow {
 
   function selectItem(item) {
     if (!item || item.section !== undefined) return
-    if (item.key === "appearance" || item.key === "desktopbar") {
+    if (["appearance", "desktopbar", "wallpaper", "system"].indexOf(item.key) !== -1) {
       root.page = item.key
       root.schemeOpen = false
       root.fontOpen = false
       return
     }
-    const bar = root.barWindow
     root.close()
     switch (item.key) {
-    case "wallpaper":
     case "effects":
-      bar.openControlCenter("wallpaper")
+      root.showPage("appearance")
       break
     case "windows":
       Ipc.windowsToggleRequested()
       break
     case "mouse":
-    case "about":
-      bar.openControlCenter("sistem")
+      root.showPage("system")
       break
     case "keyboard":
       Ipc.clipboardToggleRequested()
@@ -235,7 +233,7 @@ PanelWindow {
                 radius: 9
                 color: {
                   if (modelData.section !== undefined) return "transparent"
-                  if (root.page === modelData.key && (modelData.key === "appearance" || modelData.key === "desktopbar"))
+                  if (root.page === modelData.key)
                     return Qt.rgba(root.pal.fg.r, root.pal.fg.g, root.pal.fg.b, 0.09)
                   return sideMouse.containsMouse ? Qt.rgba(root.pal.fg.r, root.pal.fg.g, root.pal.fg.b, 0.05) : "transparent"
                 }
@@ -296,7 +294,9 @@ PanelWindow {
 
           Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: root.page === "desktopbar" ? "Desktop Bar" : "Appearance"
+            text: root.page === "desktopbar" ? "Desktop Bar"
+              : (root.page === "wallpaper" ? "Wallpaper"
+                : (root.page === "system" ? "System" : "Appearance"))
             color: root.pal.fg
             font.family: root.uiFont
             font.pixelSize: 19
@@ -323,7 +323,11 @@ PanelWindow {
           anchors { top: headerRow.bottom; topMargin: 2; left: parent.left }
           text: root.page === "desktopbar"
             ? "Choose the topbar layout for this shell"
-            : "Themes, dynamic colors, and system typography"
+            : (root.page === "wallpaper"
+              ? "Wallpaper browser, favorites, and slideshow"
+              : (root.page === "system"
+                ? "Audio, performance, metrics, and session tools"
+                : "Themes, dynamic colors, and system typography"))
           color: Qt.rgba(root.pal.fg.r, root.pal.fg.g, root.pal.fg.b, 0.62)
           font.family: root.uiFont
           font.pixelSize: 10
@@ -337,6 +341,7 @@ PanelWindow {
         }
 
         Flickable {
+          visible: root.page !== "wallpaper" && root.page !== "system"
           anchors { top: headerLine.bottom; topMargin: 14; left: parent.left; right: parent.right; bottom: parent.bottom }
           contentWidth: width
           contentHeight: pageCol.implicitHeight
@@ -788,6 +793,23 @@ PanelWindow {
                 }
               }
             }
+          }
+        }
+
+        Loader {
+          id: wallpaperPageLoader
+          active: root.page === "wallpaper"
+          anchors { top: headerLine.bottom; topMargin: 14; left: parent.left; right: parent.right; bottom: parent.bottom }
+          source: active ? "../panels/WallpaperPanel.qml" : ""
+          onLoaded: if (item) item.pal = root.pal
+        }
+
+        Loader {
+          id: systemPageLoader
+          active: root.page === "system"
+          anchors { top: headerLine.bottom; topMargin: 14; left: parent.left; right: parent.right; bottom: parent.bottom }
+          sourceComponent: SystemPanel {
+            anchors.fill: parent
           }
         }
       }
