@@ -14,6 +14,8 @@ Item {
   property var pal: Theme.resolvePalette(parent)
   property string settingsPanel: ""
 
+  onVisibleChanged: if (!visible) audioMenu = ""
+
   // Audio: track semua kandidat sink/source agar pilihan device lengkap dan reaktif
   PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
   PwObjectTracker { objects: panel.audioSinkCandidates }
@@ -55,22 +57,19 @@ Item {
       .trim() || n
   }
 
-  function cycleSink() {
-    if (panel.audioSinks.length < 2) return
-    const cur = Pipewire.defaultAudioSink?.id
-    let idx = 0
-    for (let i = 0; i < panel.audioSinks.length; i++)
-      if (panel.audioSinks[i].id === cur) { idx = i; break }
-    panel.setSink(panel.audioSinks[(idx + 1) % panel.audioSinks.length])
+  property string audioMenu: ""
+  readonly property var audioMenuItems: panel.audioMenu === "output" ? panel.audioSinks : panel.audioSources
+  readonly property var currentAudioNode: panel.audioMenu === "output" ? Pipewire.defaultAudioSink : Pipewire.defaultAudioSource
+
+  function toggleAudioMenu(kind) {
+    panel.audioMenu = panel.audioMenu === kind ? "" : kind
   }
 
-  function cycleSource() {
-    if (panel.audioSources.length < 2) return
-    const cur = Pipewire.defaultAudioSource?.id
-    let idx = 0
-    for (let i = 0; i < panel.audioSources.length; i++)
-      if (panel.audioSources[i].id === cur) { idx = i; break }
-    panel.setSource(panel.audioSources[(idx + 1) % panel.audioSources.length])
+  function chooseAudio(node) {
+    if (!node) return
+    if (panel.audioMenu === "output") panel.setSink(node)
+    else if (panel.audioMenu === "input") panel.setSource(node)
+    panel.audioMenu = ""
   }
 
   function setSink(node) {
@@ -487,6 +486,7 @@ Item {
             }
 
             Rectangle {
+              id: outputSelector
               anchors { left: parent.left; leftMargin: 58; right: parent.right }
               height: 40
               radius: 20
@@ -506,7 +506,7 @@ Item {
                 }
                 Text {
                   anchors.verticalCenter: parent.verticalCenter
-                  text: "expand_more"
+                  text: panel.audioMenu === "output" ? "expand_less" : "expand_more"
                   font.family: "Material Symbols Rounded"
                   font.pixelSize: 16
                   color: pal.dim
@@ -516,7 +516,7 @@ Item {
               MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: panel.cycleSink()
+                onClicked: panel.toggleAudioMenu("output")
               }
             }
           }
@@ -552,6 +552,7 @@ Item {
             }
 
             Rectangle {
+              id: inputSelector
               anchors { left: parent.left; leftMargin: 58; right: parent.right }
               height: 40
               radius: 20
@@ -571,7 +572,7 @@ Item {
                 }
                 Text {
                   anchors.verticalCenter: parent.verticalCenter
-                  text: "expand_more"
+                  text: panel.audioMenu === "input" ? "expand_less" : "expand_more"
                   font.family: "Material Symbols Rounded"
                   font.pixelSize: 16
                   color: pal.dim
@@ -581,7 +582,7 @@ Item {
               MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: panel.cycleSource()
+                onClicked: panel.toggleAudioMenu("input")
               }
             }
           }
@@ -1389,6 +1390,101 @@ Item {
               icon: "restore"
               tooltip: "Pulihkan pengaturan dari settings.json.bak"
               onClicked: Settings.restoreState()
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Dropdown pemilihan perangkat audio
+  Item {
+    id: audioMenuLayer
+    anchors.fill: parent
+    visible: panel.audioMenu !== ""
+    z: 200
+
+    MouseArea {
+      anchors.fill: parent
+      acceptedButtons: Qt.LeftButton
+      onPressed: panel.audioMenu = ""
+    }
+
+    Rectangle {
+      id: audioMenuCard
+      readonly property Item sourceItem: panel.audioMenu === "input" ? inputSelector : outputSelector
+      readonly property point sourcePos: sourceItem ? sourceItem.mapToItem(panel, 0, 0) : Qt.point(0, 0)
+      width: Math.min(panel.width - 28, Math.max(220, sourceItem ? sourceItem.width : 220))
+      height: Math.min(280, menuCol.implicitHeight + 16)
+      x: Math.max(14, Math.min(panel.width - width - 14, sourcePos.x))
+      y: Math.max(8, Math.min(panel.height - height - 8, sourcePos.y + (sourceItem ? sourceItem.height : 40) + 6))
+      radius: 14
+      color: pal.card
+      border.width: 1
+      border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.14)
+
+      MouseArea {
+        anchors.fill: parent
+        onPressed: mouse.accepted = true
+      }
+
+      Flickable {
+        id: menuFlick
+        anchors.fill: parent
+        anchors.margins: 6
+        contentWidth: width
+        contentHeight: menuCol.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+
+        Column {
+          id: menuCol
+          width: menuFlick.width
+          spacing: 2
+
+          Repeater {
+            model: panel.audioMenuItems
+
+            Rectangle {
+              id: menuRow
+              required property var modelData
+              readonly property bool selected: panel.currentAudioNode?.id === modelData.id
+              width: parent.width
+              height: 36
+              radius: 9
+              color: menuRowMouse.containsMouse || menuRowMouse.pressed
+                ? Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.1)
+                : (selected ? Qt.rgba(pal.accent.r, pal.accent.g, pal.accent.b, 0.16) : "transparent")
+
+              Row {
+                anchors { left: parent.left; leftMargin: 10; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                spacing: 8
+
+                Text {
+                  width: parent.width - 24
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: panel.audioName(modelData)
+                  color: menuRow.selected ? pal.accent : pal.fg
+                  font.pixelSize: 11
+                  elide: Text.ElideRight
+                }
+                Text {
+                  visible: menuRow.selected
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: "check"
+                  font.family: "Material Symbols Rounded"
+                  font.pixelSize: 15
+                  color: pal.accent
+                }
+              }
+
+              MouseArea {
+                id: menuRowMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: panel.chooseAudio(modelData)
+              }
             }
           }
         }
