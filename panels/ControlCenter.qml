@@ -302,6 +302,14 @@ Rectangle {
     hub.showMoreMenu = false
   }
 
+  function openTab(value) {
+    hub.open = true
+    hub.notice = ""
+    hub.wallpaperMenu = ""
+    hub.showMoreMenu = false
+    hub.selectTab(value)
+  }
+
   function openWallpaperTab() {
     hub.tab = "wallpaper"
     hub.notice = ""

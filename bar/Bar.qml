@@ -4,12 +4,18 @@ import QtQuick
 import "../services"
 import "../components"
 import "../panels"
+import "../windows"
 
 PanelWindow {
   id: bar
   property var pal: Theme
   readonly property bool portrait: screen.height > screen.width
   readonly property bool secondary: screen !== Quickshell.screens[0]
+  readonly property bool minimal: Settings.layoutMode === "minimal"
+
+  function openControlCenter(tab) {
+    controlCenter.openTab(tab ?? "utama")
+  }
 
   IdleInhibitor {
     window: bar
@@ -17,20 +23,27 @@ PanelWindow {
   }
 
   anchors { left: true; right: true; top: true }
-  implicitHeight: pal.barHeight + pal.corner
-  exclusiveZone: pal.barHeight
+  implicitHeight: minimal ? 40 : pal.barHeight + pal.corner
+  exclusiveZone: minimal ? 40 : pal.barHeight
   color: "transparent"
-  mask: Region { item: barBg }
+  mask: Region { item: bar.minimal ? minimalMask : barBg }
+
+  Item {
+    id: minimalMask
+    width: parent.width
+    height: 40
+  }
 
   Rectangle {
     id: barBg
+    visible: !bar.minimal
     width: parent.width; height: pal.barHeight
     color: pal.bg
   }
 
   // Sudut cekung kiri dan kanan
   Repeater {
-    model: 2
+    model: bar.minimal ? 0 : 2
     Canvas {
       id: cornerCanvas
       required property int index
@@ -55,13 +68,17 @@ PanelWindow {
     }
   }
 
+  MinimalBar {
+    visible: bar.minimal
+    anchors.fill: parent
+    barWindow: bar
+    pal: bar.pal
+    onSettingsRequested: settingsWindow.toggle("appearance")
+  }
+
   Row {
-    x: 10; height: pal.barHeight; spacing: 8
-    ControlCenter {
-      barWindow: bar
-      pal: bar.pal
-      anchors.verticalCenter: parent.verticalCenter
-    }
+    visible: !bar.minimal
+    x: 48; height: pal.barHeight; spacing: 8
     BarLabel {
       pal: bar.pal
       width: bar.portrait ? 120 : 260
@@ -71,6 +88,7 @@ PanelWindow {
   }
 
   Row {
+    visible: !bar.minimal
     spacing: 8
     height: pal.barHeight
     anchors.horizontalCenter: parent.horizontalCenter
@@ -89,11 +107,26 @@ PanelWindow {
   }
 
   StatusArea {
+    visible: !bar.minimal
     barWindow: bar
     pal: bar.pal
     compact: bar.portrait || bar.secondary
     secondary: bar.secondary
     anchors { right: parent.right; rightMargin: 10 }
     height: pal.barHeight
+  }
+
+  ControlCenter {
+    id: controlCenter
+    barWindow: bar
+    pal: bar.pal
+    x: bar.minimal ? 11 : 10
+    y: 5
+  }
+
+  SettingsWindow {
+    id: settingsWindow
+    barWindow: bar
+    pal: bar.pal
   }
 }

@@ -75,6 +75,30 @@ Column {
   }
 
   Text {
+    text: "Layout"
+    color: root.pal.dim
+    font.pixelSize: 10
+  }
+
+  Flow {
+    width: parent.width
+    spacing: 6
+
+    PanelChip {
+      text: "Klasik"
+      active: Settings.layoutMode !== "minimal"
+      tooltip: "Topbar klasik + Pusat Kontrol kiri"
+      onClicked: Settings.setLayoutMode("classic")
+    }
+    PanelChip {
+      text: "Minimal"
+      active: Settings.layoutMode === "minimal"
+      tooltip: "Topbar pill minimal + jendela Settings tengah"
+      onClicked: Settings.setLayoutMode("minimal")
+    }
+  }
+
+  Text {
     visible: (Settings.colorHistory ?? []).length > 0
     text: "Warna terakhir"
     color: root.pal.dim

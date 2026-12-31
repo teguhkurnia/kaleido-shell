@@ -12,8 +12,9 @@ Singleton {
   signal windowsToggleRequested()
   signal powerToggleRequested()
   signal lockRequested()
+  signal settingsToggleRequested()
 
-  // Target IPC untuk keybinding Hyprland: qs ipc call ui launcher|clipboard|emoji|power|lock
+  // Target IPC untuk keybinding Hyprland: qs ipc call ui launcher|clipboard|emoji|power|lock|settings
   IpcHandler {
     target: "ui"
 
@@ -23,5 +24,6 @@ Singleton {
     function windows(): void { bus.windowsToggleRequested() }
     function power(): void { bus.powerToggleRequested() }
     function lock(): void { bus.lockRequested() }
+    function settings(): void { bus.settingsToggleRequested() }
   }
 }

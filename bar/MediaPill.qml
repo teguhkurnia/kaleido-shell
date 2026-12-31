@@ -12,6 +12,7 @@ Item {
 
   property bool open: false
   property real anchorX: 0
+  property bool showArtist: false
 
   readonly property real cardW: 360
   readonly property real pillCenterX: root.anchorX + root.width / 2
@@ -47,9 +48,14 @@ Item {
 
     BarIcon { text: root.player?.isPlaying ? "pause" : "music_note" }
     BarLabel {
-      width: Math.min(implicitWidth, 180)
+      width: Math.min(implicitWidth, root.showArtist ? 280 : 180)
       elide: Text.ElideRight
-      text: root.player?.trackTitle || "Tidak ada media"
+      text: {
+        const title = String(root.player?.trackTitle ?? "")
+        const artist = String(root.player?.trackArtist ?? "")
+        if (title === "") return "Tidak ada media"
+        return root.showArtist && artist !== "" ? title + " - " + artist : title
+      }
     }
   }
 

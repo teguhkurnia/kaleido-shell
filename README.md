@@ -12,6 +12,8 @@ Konfigurasi [Quickshell](https://quickshell.org) pribadi untuk Arch Linux + Hypr
 - **Popup media** — klik pill media membuka kartu di bawah pill: artwork, judul/artis/album, progress bar (klik untuk seek bila didukung), kontrol sebelumnya/putar-jeda/berikutnya.
 - **Kalender, cuaca, pengingat & timer** — klik pill jam membuka kalender bulanan Indonesia dengan pemilihan tanggal, cuaca ringkas + prakiraan 3 hari dari `wttr.in` (cache 30 menit), pengingat per tanggal/jam dengan opsi ulangi Sekali/Harian/Mingguan (notifikasi `notify-send` saat jatuh tempo, tersimpan di settings), impor file `.ics` (zenity/yad), dan timer 5/15/30 menit dengan hitung mundur + notifikasi; `Esc`/klik luar menutup.
 - **OSD keyboard** — OSD keyboard muncul di monitor fokus saat layout/Caps/submap berubah (polling `hyprctl devices -j` + `hyprctl submap`); tidak ada indikator keyboard di topbar.
+- **Layout shell** — dua layout persisten di `settings.json` (`appearance.layout`): `classic` (default: topbar penuh + Pusat Kontrol kiri) dan `minimal` (topbar pill: workspace + sparkle ControlCenter di kiri, media di tengah, ikon Settings/DND/brightness/Power di kanan, plus jendela **SETTINGS** tengah dengan sidebar dan halaman Appearance/Desktop Bar). Ganti layout lewat Wallpaper → Tampilan → Layout atau halaman Desktop Bar; buka jendela Settings lewat ikon `tune` di bar minimal atau `qs ipc call ui settings`.
+- **Jendela Settings (`SettingsWindow.qml`)** — modal tengah `PanelWindow` Overlay: sidebar `Appearance`, `Wallpaper`, `Desktop Bar`, `Visual Effects`, `Windows & Display`, `Mouse & Touchpad`, `Keyboard & Clipboard`, `Integrations & Apps`, `About System`; halaman Appearance berisi toggle Dynamic Colors, dropdown Static Theme (aktif saat dynamic off), toggle Dark Mode, dropdown System Font (persisten `appearance.fontFamily`), dan stepper Global Font Scale (persisten `appearance.fontScale`). Item sidebar lain mengarah ke fitur yang ada: Wallpaper/Visual Effects → tab Wallpaper, Windows → window switcher, Mouse/About → tab Sistem, Keyboard → clipboard picker, Integrations → launcher.
 - **Pusat Kontrol** — modal kiri yang muncul dengan animasi slide dari kiri ke kanan (plus fade backdrop), lebar panel tetap 30% layar untuk semua tab (tidak berubah saat berpindah tab), desain kartu bertumpuk, dan tiga tab segmented (ikon + tooltip): `Utama`, `Wallpaper`, `Sistem`:
   - `Utama`: kartu **jam & cuaca** (jam `HH:mm` + tanggal singkat `Kam, 31 Des` di kiri; lokasi • suhu dan kondisi • terasa di kanan; `Weather.refresh()` saat panel dibuka), label **Mode** dengan 5 tile (`Senyap`, `Mik mati`, `Malam`, `Terjaga`, `Seimbang` dinamis sesuai profil), label **Aksi** dengan 5 tile (`Tangkap`, `Rekam`, `Warna`, `Klip`, `Acak`), kartu audio gabungan berisi slider volume speaker + mikrofon (`AudioLevel`, ikon mute bulat, persen), lalu kartu **Notifikasi** dengan header `Notifikasi` + chip `DND otomatis 22–07` + tombol hapus, kolom `Cari notifikasi...`, filter/group per aplikasi, mute per aplikasi, riwayat live + tersimpan, dan empty state ikon lonceng + `Tidak ada notifikasi`; kartu Wi-Fi/Bluetooth tetap kondisional, Brightness hanya bila backlight ada. Navigasi tab memakai `←`/`→`/`Tab`/`Shift+Tab`; `Esc` menutup. Aksi memakai `Notifier`, `IdleManager`, `NightLight`, `Recorder`, `QuickShell-Shot`, `hyprpicker`, `powerprofilesctl`, `LocalWallpapers`, dan `Quickshell.execDetached`.
   - `Wallpaper`: segmented **Sumber** (Lokal/Wallhaven/Alpha Coders), kolom **Cari wallpaper...**, baris **Pasang di** (Semua/DP-1/HDMI-A-1 dengan ikon orientasi), baris **Urutan** (Teratas/Terbaru/Acak) + dropdown **Orientasi** (Semua/Lanskap/Portrait di bawah trigger), status hasil (`N hasil • klik gambar untuk memasang`), grid masonry 2 kolom dengan badge `✓ Aktif` + border accent pada wallpaper terpasang dan tombol favorit bulat (lokal & online); footer ringkas berisi dropdown **Slideshow** (Mati/5/15/60 menit di atas trigger + toggle `Hanya favorit`), dropdown **Tampilan** (`Tonal Spot • Gelap`; membuka panel dropdown berisi mode, jadwal, skema, `Ikuti wallpaper`, riwayat warna), dan tombol `...` (Muat ulang / Bersihkan cache); apply per monitor via `awww img -o`, cache online 10 menit.
@@ -43,6 +45,7 @@ Konfigurasi [Quickshell](https://quickshell.org) pribadi untuk Arch Linux + Hypr
 | `SUPER + N` | Buka/tutup Pusat Kontrol tab notifikasi (`qs ipc call notif togglePanel`) |
 | `SUPER + S` | Screenshot region dengan QuickShell-Shot (`quickshell-shot/quickshell-shot-open.sh region`) |
 | `SUPER + Print` | Screenshot layar penuh dengan QuickShell-Shot (`quickshell-shot/quickshell-shot-open.sh screen`) |
+| `qs ipc call ui settings` | Buka/tutup jendela Settings tengah |
 
 Klik tombol `auto_awesome` di kiri topbar juga membuka Pusat Kontrol. Saat QuickShell-Shot terpasang, tile `shot` pada tab `Utama` membuka screenshot area.
 
@@ -143,10 +146,10 @@ Struktur folder mengikuti domain: `shell.qml` tetap di root sebagai entry config
 .
 ├── shell.qml
 ├── services/        Theme, Settings, ScreenPalette, Notifier, Ipc, Osd, dll + qmldir
-├── components/      BarIcon, BarLabel, HoverTip, IconChip, Pill, PanelChip, SectionCard, MeterBar, NotificationCard, SavedNotificationCard, ControlTile, ControlToggleCard, ControlSlider, StepperRow, AudioLevel, AppearanceControls
-├── bar/             Bar, Workspaces, ClockPill, StatusArea, MediaPill, Tray*, PrivacyIndicator, RecorderIndicator, PowerButton
+├── components/      BarIcon, BarLabel, HoverTip, IconChip, Pill, PanelChip, SectionCard, MeterBar, NotificationCard, SavedNotificationCard, ControlTile, ControlToggleCard, ControlSlider, StepperRow, AudioLevel, AppearanceControls, SettingsToggle
+├── bar/             Bar, MinimalBar, Workspaces, ClockPill, StatusArea, MediaPill, Tray*, PrivacyIndicator, RecorderIndicator, PowerButton
 ├── panels/          ControlCenter, SystemPanel
-├── windows/         DesktopClock, VolumeOsd, BrightnessOsd, DimOverlay, NotificationPopups, Launcher, Lock, PolkitDialog
+├── windows/         DesktopClock, VolumeOsd, BrightnessOsd, DimOverlay, NotificationPopups, Launcher, Lock, PolkitDialog, SettingsWindow
 ├── greeter/         Greeter.qml (standalone greetd config)
 ├── quickshell-shot/ shell.qml, shot/, bin/qsua-shot, quickshell-shot-open.sh, docs/, LICENSE, README.md, VERSION
 ├── scripts/         kaleido-qs-compat.sh, kaleido-quickshell.sh, setup-kaleido-greetd.sh, verify.sh
@@ -170,7 +173,9 @@ Nama file di tabel mengikuti folder pada struktur di atas (mis. `Theme.qml` → 
 | `Bar.qml` | Topbar: layout, sudut cekung, tombol pusat kontrol, judul, workspace, jam, status, `IdleInhibitor` |
 | `StatusArea.qml` | Pill status, polling `/proc` & brightness, volume/mic, LAN, baterai; memuat `Tray`, `MediaPill`, `PowerButton`, indikator privasi/rekam/idle |
 | `Tray.qml`, `TrayMenu.qml`, `TrayMenuItem.qml`, `TrayTooltip.qml` | Ikon system tray (SNI, monitor utama) + tooltip + menu kustom |
-| `ControlCenter.qml` | Tombol `auto_awesome` + modal Pusat Kontrol (tab `Utama`, `Wallpaper`, `Sistem`) |
+| `ControlCenter.qml` | Tombol `auto_awesome` + modal Pusat Kontrol (tab `Utama`, `Wallpaper`, `Sistem`); `openTab()` untuk routing dari Settings |
+| `MinimalBar.qml` | Topbar layout minimal: pill workspace kiri, `MediaPill` center, pill aksi Settings/DND/brightness/Power kanan |
+| `SettingsWindow.qml`, `SettingsToggle.qml` | Jendela Settings tengah (sidebar + Appearance/Desktop Bar; item lain route ke fitur ada); toggle switch custom |
 | `SystemPanel.qml`, `PanelChip.qml` | Isi tab `Sistem` layout referensi: Audio (Output/Input selector + slider + mute + Per aplikasi), Profil daya segmented, metrik RAM/Disk/Suhu/Load, Proses teratas + Buka btop + kill ×, Idle/Jadwal tema ringkas dengan panel pengaturan, rekam layar & jaringan kondisional |
 | `ControlTile.qml`, `ControlToggleCard.qml`, `ControlSlider.qml` | Tile ikon+label, kartu toggle Wi-Fi/Bluetooth, dan kartu slider Volume/Brightness untuk tab `Utama` |
 | `IconChip.qml`, `HoverTip.qml` | Tombol ikon dengan tooltip dan popup tooltip ringan non-fokus |

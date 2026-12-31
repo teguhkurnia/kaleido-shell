@@ -40,6 +40,10 @@ Singleton {
   property int idleLockMinutes: 10
   property int idleSleepMinutes: 20
 
+  property string layoutMode: "classic"
+  property string fontFamily: ""
+  property real fontScale: 1.0
+
   property var colorHistory: []
   property var reminders: []
   property real timerEnd: 0
@@ -130,6 +134,10 @@ Singleton {
         settings.idleDimMinutes = Number(idl.dimMinutes ?? 5)
         settings.idleLockMinutes = Number(idl.lockMinutes ?? 10)
         settings.idleSleepMinutes = Number(idl.sleepMinutes ?? 20)
+        const ap = d.appearance ?? {}
+        settings.layoutMode = String(ap.layout ?? "classic")
+        settings.fontFamily = String(ap.fontFamily ?? "")
+        settings.fontScale = Number(ap.fontScale ?? 1.0)
         settings.colorHistory = Array.isArray(d.colorHistory) ? d.colorHistory.map(String) : []
         settings.reminders = Array.isArray(d.reminders) ? d.reminders : []
         settings.timerEnd = Number(d.timerEnd ?? 0)
@@ -175,6 +183,11 @@ Singleton {
         startHour: settings.nightLightStart,
         endHour: settings.nightLightEnd,
         temperature: settings.nightLightTemperature
+      },
+      appearance: {
+        layout: settings.layoutMode,
+        fontFamily: settings.fontFamily,
+        fontScale: settings.fontScale
       },
       idle: {
         dimMinutes: settings.idleDimMinutes,
@@ -253,6 +266,21 @@ Singleton {
   function setSlideshow(enabled, minutes) {
     settings.slideshowEnabled = !!enabled
     if (minutes !== undefined) settings.slideshowMinutes = Number(minutes)
+    settings.saveState()
+  }
+
+  function setLayoutMode(mode) {
+    settings.layoutMode = mode === "minimal" ? "minimal" : "classic"
+    settings.saveState()
+  }
+
+  function setFontFamily(family) {
+    settings.fontFamily = String(family ?? "")
+    settings.saveState()
+  }
+
+  function setFontScale(scale) {
+    settings.fontScale = Math.max(0.8, Math.min(1.4, Math.round(Number(scale) * 100) / 100))
     settings.saveState()
   }
 
