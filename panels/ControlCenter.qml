@@ -29,6 +29,8 @@ Rectangle {
   property string orientation: Settings.wallpaperOrientation
   property bool colorPickerAvailable: false
   property bool shotAvailable: false
+  property var powerProfiles: []
+  property string powerProfile: ""
   property int brightnessPercent: 0
   property bool brightnessAvailable: false
   readonly property bool micMuted: !!(Pipewire.defaultAudioSource?.audio?.muted)
@@ -48,16 +50,12 @@ Rectangle {
     { id: "muted", label: "muted", icon: "mic" },
     { id: "night", label: "night", icon: "dark_mode" },
     { id: "awake", label: "awake", icon: "coffee" },
+    { id: "power", label: "power", icon: "balance" },
     { id: "shot", label: "shot", icon: "photo_camera" },
     { id: "stop", label: "stop", icon: "stop_circle" },
     { id: "color", label: "color", icon: "colorize" },
     { id: "clips", label: "clips", icon: "content_paste" },
-    { id: "shuffle", label: "shuffle", icon: "shuffle" },
-    { id: "lock", label: "lock", icon: "lock" },
-    { id: "sleep", label: "sleep", icon: "bedtime" },
-    { id: "logout", label: "log out", icon: "logout" },
-    { id: "restart", label: "restart", icon: "restart_alt" },
-    { id: "off", label: "off", icon: "power_settings_new" }
+    { id: "shuffle", label: "shuffle", icon: "shuffle" }
   ]
   readonly property var monitorChoices: ["all"].concat((Quickshell.screens ?? []).map(s => s.name))
   property string apiKey: ""
@@ -69,6 +67,8 @@ Rectangle {
   onOpenChanged: {
     if (!open) return
     if (!brightnessReadProc.running) brightnessReadProc.running = true
+    if (!powerGetProc.running) powerGetProc.running = true
+    if (!powerListProc.running) powerListProc.running = true
   }
 
   // API key Alpha Coders dibaca dari file di luar repo (mode 600)
@@ -117,11 +117,6 @@ Rectangle {
   readonly property int volumePercent: Math.round((hub.sinkAudio?.volume ?? 0) * 100)
   readonly property bool hasBattery: UPower.displayDevice.isLaptopBattery
   readonly property int batteryPercent: Math.round((UPower.displayDevice.percentage ?? 0) * 100)
-  readonly property var quickActions: [
-    { label: "Terminal", tooltip: "Buka terminal (kitty)", icon: "terminal", cmd: ["kitty"] },
-    { label: "Mixer", tooltip: "Buka mixer audio (pavucontrol)", icon: "tune", cmd: ["pavucontrol"] },
-    { label: "Kunci", tooltip: "Kunci layar", icon: "lock", cmd: ["qs", "ipc", "call", "ui", "lock"] }
-  ]
   readonly property string statusText: hub.loading
     ? "Memuat wallpaper..."
     : (hub.notice !== "" ? hub.notice : (hub.results.length > 0 ? hub.results.length + " hasil" : ""))
@@ -132,6 +127,8 @@ Rectangle {
     Settings.ensureMonitors((Quickshell.screens ?? []).map(s => s.name))
     colorProbeProc.running = true
     shotProbeProc.running = true
+    powerGetProc.running = true
+    powerListProc.running = true
     brightnessReadProc.running = true
   }
 
@@ -453,12 +450,22 @@ Rectangle {
     ])
   }
 
+  function tileLabel(tile) {
+    if (!tile) return ""
+    if (tile.id === "power")
+      return hub.powerProfile === "performance" ? "performance"
+        : (hub.powerProfile === "power-saver" ? "save" : "balanced")
+    return tile.label
+  }
+
   function tileIcon(tile) {
     if (!tile) return "circle"
     switch (tile.id) {
     case "silent": return Notifier.dnd ? "notifications_off" : "notifications"
     case "muted": return hub.micMuted ? "mic_off" : "mic"
     case "night": return "dark_mode"
+    case "power": return hub.powerProfile === "performance" ? "speed"
+      : (hub.powerProfile === "power-saver" ? "eco" : "balance")
     default: return tile.icon
     }
   }
@@ -483,6 +490,7 @@ Rectangle {
     case "shot": return hub.shotAvailable
     case "stop": return Recorder.available
     case "color": return hub.colorPickerAvailable
+    case "power": return hub.powerProfiles.length > 1
     default: return true
     }
   }
@@ -494,16 +502,12 @@ Rectangle {
       muted: "Bisukan mikrofon",
       night: "Night light",
       awake: "Tetap Terjaga",
+      power: "Profil daya: " + (hub.powerProfile || "-"),
       shot: "Screenshot (QuickShell-Shot)",
       stop: "Hentikan rekaman layar",
       color: "Ambil warna dari layar",
       clips: "Clipboard picker",
-      shuffle: "Ganti wallpaper acak",
-      lock: "Kunci layar",
-      sleep: "Tidur",
-      logout: "Log out",
-      restart: "Restart",
-      off: "Matikan"
+      shuffle: "Ganti wallpaper acak"
     }
     return tips[tile.id] ?? tile.label
   }
@@ -521,17 +525,20 @@ Rectangle {
       if (NightLight.available) Settings.setNightLight(!Settings.nightLightEnabled, undefined, undefined)
       break
     case "awake": IdleManager.toggleInhibit(); break
+    case "power": hub.cyclePowerProfile(); break
     case "shot": hub.openShot("region"); break
     case "stop": if (Recorder.recording) Recorder.stop(); break
     case "color": hub.pickColor(); break
     case "clips": hub.runQuick(["qs", "ipc", "call", "ui", "clipboard"]); break
     case "shuffle": hub.closeModal(); LocalWallpapers.nextSlide(); break
-    case "lock": hub.runQuick(["qs", "ipc", "call", "ui", "lock"]); break
-    case "sleep": hub.runQuick(["systemctl", "suspend"]); break
-    case "logout": hub.runQuick(["hyprctl", "dispatch", "exit"]); break
-    case "restart": hub.runQuick(["systemctl", "reboot"]); break
-    case "off": hub.runQuick(["systemctl", "poweroff"]); break
     }
+  }
+
+  function cyclePowerProfile() {
+    if (hub.powerProfiles.length < 2 || powerSetProc.running) return
+    const i = hub.powerProfiles.indexOf(hub.powerProfile)
+    const next = hub.powerProfiles[(i + 1) % hub.powerProfiles.length]
+    powerSetProc.exec(["powerprofilesctl", "set", next])
   }
 
   function toggleWifi() {
@@ -594,6 +601,50 @@ Rectangle {
     command: ["sh", "-c", "ROOT=\"${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/quickshell-shot\"; test -f \"$ROOT/shell.qml\" && test -f \"$ROOT/quickshell-shot-open.sh\" && test -x \"$ROOT/bin/qsua-shot\""]
     onExited: (exitCode, exitStatus) => {
       hub.shotAvailable = exitCode === 0
+    }
+  }
+
+  Process {
+    id: powerListProc
+    command: ["powerprofilesctl", "list"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const out = []
+        let cur = ""
+        for (const raw of text.split("\n")) {
+          const m = raw.match(/^\s*(\*)?\s*(performance|balanced|power-saver):/)
+          if (!m) continue
+          if (out.indexOf(m[2]) === -1) out.push(m[2])
+          if (m[1]) cur = m[2]
+        }
+        hub.powerProfiles = out
+        if (cur !== "") hub.powerProfile = cur
+      }
+    }
+    onExited: (exitCode, exitStatus) => {
+      if (exitCode !== 0) {
+        hub.powerProfiles = []
+        hub.powerProfile = ""
+      }
+    }
+  }
+
+  Process {
+    id: powerGetProc
+    command: ["powerprofilesctl", "get"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const p = text.trim()
+        if (p !== "") hub.powerProfile = p
+      }
+    }
+  }
+
+  Process {
+    id: powerSetProc
+    onExited: (exitCode, exitStatus) => {
+      powerGetProc.running = true
+      powerListProc.running = true
     }
   }
 
@@ -948,7 +999,7 @@ Rectangle {
                         width: (tileGrid.width - tileGrid.spacing * 4) / 5
                         height: width + 10
                         icon: hub.tileIcon(modelData)
-                        label: modelData.label
+                        label: hub.tileLabel(modelData)
                         active: hub.tileActive(modelData)
                         enabled: hub.tileEnabled(modelData)
                         tooltip: hub.tileTip(modelData)

@@ -123,7 +123,7 @@ else
 fi
 
 OPTIONAL_MISSING=()
-for cmd in qalc sensors hyprpicker slurp fuser hyprsunset wf-recorder; do
+for cmd in qalc sensors powerprofilesctl hyprpicker slurp fuser hyprsunset wf-recorder; do
   command -v "$cmd" >/dev/null 2>&1 || OPTIONAL_MISSING+=("$cmd")
 done
 if ((${#OPTIONAL_MISSING[@]})); then
