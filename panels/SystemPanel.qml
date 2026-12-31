@@ -1222,6 +1222,48 @@ Item {
           }
         }
       }
+
+      Rectangle {
+        width: parent.width
+        height: 50
+        radius: 14
+        color: pal.card
+        border.width: 1
+        border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+        Item {
+          anchors { fill: parent; leftMargin: 16; rightMargin: 12 }
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Cadangan"
+            color: pal.fg
+            font.pixelSize: 12
+          }
+
+          Text {
+            anchors { right: chevronBackup.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            text: "Backup & pulihkan"
+            color: pal.dim
+            font.pixelSize: 11
+          }
+
+          Text {
+            id: chevronBackup
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            text: "chevron_right"
+            font.family: "Material Symbols Rounded"
+            font.pixelSize: 18
+            color: pal.dim
+          }
+
+          MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: panel.settingsPanel = "backup"
+          }
+        }
+      }
     }
   }
 
@@ -1280,7 +1322,9 @@ Item {
 
           Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: panel.settingsPanel === "idle" ? "Idle (menit)" : "Jadwal & tampilan"
+            text: panel.settingsPanel === "idle"
+              ? "Idle (menit)"
+              : (panel.settingsPanel === "backup" ? "Cadangan" : "Jadwal & tampilan")
             color: pal.fg
             font.pixelSize: 14
             font.weight: Font.DemiBold
@@ -1373,6 +1417,20 @@ Item {
             minimum: 0; maximum: 23; step: 1
             value: Settings.nightLightEnd
             onChanged: v => Settings.setNightLight(undefined, undefined, undefined, Settings.nightLightStart, v)
+          }
+        }
+
+        Column {
+          visible: panel.settingsPanel === "backup"
+          width: parent.width
+          spacing: 10
+
+          Text {
+            width: parent.width
+            text: "Simpan pengaturan saat ini ke settings.json.bak atau pulihkan dari cadangan terakhir."
+            color: pal.dim
+            font.pixelSize: 11
+            wrapMode: Text.Wrap
           }
 
           Row {
