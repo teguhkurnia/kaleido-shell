@@ -9,6 +9,8 @@ ShellRoot {
   PolkitDialog { }
   LayoutPadding { }
 
+  Component.onCompleted: FontManager.start()
+
   // Wallpaper & System dipindah ke SettingsWindow (WallpaperPanel / SystemPanel)
 
   Variants {

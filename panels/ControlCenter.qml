@@ -196,9 +196,18 @@ Rectangle {
 
   PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
 
+  function syncMonitors() {
+    Settings.ensureMonitors((Quickshell.screens ?? []).map(s => s.name))
+  }
+
+  Connections {
+    target: Settings
+    function onLoadedChanged() { if (Settings.loaded) hub.syncMonitors() }
+  }
+
   Component.onCompleted: {
     if (hub.open) hub.modalLoaded = true
-    Settings.ensureMonitors((Quickshell.screens ?? []).map(s => s.name))
+    if (Settings.loaded) hub.syncMonitors()
     colorProbeProc.running = true
     shotProbeProc.running = true
     powerGetProc.running = true

@@ -213,12 +213,8 @@ Singleton {
   }
 
   function saveState() {
-    const payload = JSON.stringify(settings.snapshot(), null, 2)
-    if (!settings.loaded) {
-      settings.pendingSave = payload
-      return
-    }
-    settings.writeState(payload)
+    if (!settings.loaded) return
+    settings.writeState(JSON.stringify(settings.snapshot(), null, 2))
   }
 
   function setThemeSchedule(enabled) {
@@ -310,6 +306,7 @@ Singleton {
   }
 
   function ensureMonitors(names) {
+    if (!settings.loaded) return
     const list = Array.from(new Set((names ?? []).map(String).filter(n => n !== "")))
     const cfg = Object.assign({}, settings.monitorConfig ?? {})
     let changed = JSON.stringify(list) !== JSON.stringify(settings.monitorNames ?? [])

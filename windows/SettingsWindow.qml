@@ -66,6 +66,7 @@ PanelWindow {
     root.schemeOpen = false
     root.fontOpen = false
     root.dismissRequested()
+    FontManager.settingsWindowClosed()
   }
 
   function schemeLabel(value) {
@@ -82,16 +83,22 @@ PanelWindow {
       root.fontOpen = false
       return
     }
+    if (item.key === "effects") {
+      root.page = "appearance"
+      root.schemeOpen = false
+      root.fontOpen = false
+      return
+    }
+    if (item.key === "mouse") {
+      root.page = "system"
+      root.schemeOpen = false
+      root.fontOpen = false
+      return
+    }
     root.close()
     switch (item.key) {
-    case "effects":
-      root.showPage("appearance")
-      break
     case "windows":
       Ipc.windowsToggleRequested()
-      break
-    case "mouse":
-      root.showPage("system")
       break
     case "keyboard":
       Ipc.clipboardToggleRequested()
@@ -609,7 +616,7 @@ PanelWindow {
                         Text {
                           width: parent.width - 20
                           anchors.verticalCenter: parent.verticalCenter
-                          text: Settings.fontFamily !== "" ? Settings.fontFamily : "Geist"
+                          text: Settings.fontFamily !== "" ? Settings.fontFamily : "System Default"
                           color: root.pal.fg
                           font.family: root.uiFont
                           font.pixelSize: 10
@@ -680,7 +687,7 @@ PanelWindow {
                         font.weight: Font.DemiBold
                       }
                       Text {
-                        text: "Scales fonts across Quickshell, GTK and Qt"
+                        text: "Scales fonts across GTK, Qt and system apps"
                         color: root.pal.dim
                         font.family: root.uiFont
                         font.pixelSize: 9
