@@ -990,9 +990,7 @@ Rectangle {
           topMargin: 10; bottomMargin: 12
         }
         x: 12
-        width: hub.tab === "utama"
-          ? Math.max(380, Math.min(500, parent.width * 0.30))
-          : parent.width * 0.30
+        width: parent.width * 0.30
         radius: 20
         color: pal.bg
         border.width: 1
