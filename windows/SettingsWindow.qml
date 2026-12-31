@@ -163,8 +163,8 @@ PanelWindow {
     Rectangle {
       id: card
       anchors.centerIn: parent
-      width: Math.min(1000, parent.width - 100)
-      height: Math.min(620, parent.height - 90)
+      width: Math.min(1100, parent.width - 96)
+      height: Math.min(700, parent.height - 80)
       radius: 20
       opacity: 0
       scale: 0.96

@@ -358,6 +358,7 @@ Item {
   Column {
     id: rootCol
     width: parent.width
+    height: parent.height
     spacing: 10
 
     Rectangle {
@@ -545,7 +546,7 @@ Item {
 
     Flickable {
       width: parent.width
-      height: 430
+      height: Math.max(120, rootCol.height - 256)
       contentWidth: width
       contentHeight: grid.implicitHeight
       clip: true
@@ -624,7 +625,9 @@ Item {
     }
 
     Row {
+      id: footer
       width: parent.width
+      height: 28
       spacing: 8
       PanelChip {
         text: "Slideshow: " + panel.slideshowLabel
@@ -647,56 +650,58 @@ Item {
         onClicked: panel.clearCache()
       }
     }
+  }
 
-    Rectangle {
-      visible: panel.wallpaperMenu === "slideshow"
-      width: parent.width
-      height: slideMenu.implicitHeight + 24
-      radius: 14
-      color: panel.pal.card
-      border.width: 1
-      border.color: Qt.rgba(panel.pal.fg.r, panel.pal.fg.g, panel.pal.fg.b, 0.14)
-      Column {
-        id: slideMenu
-        x: 12; y: 12
-        width: parent.width - 24
-        spacing: 6
-        Repeater {
-          model: panel.slideshowOptions
-          PanelChip {
-            required property var modelData
-            text: modelData.label
-            active: modelData.value === "off" ? !LocalWallpapers.slideshowEnabled
-              : (LocalWallpapers.slideshowEnabled && LocalWallpapers.slideshowMinutes === modelData.minutes)
-            onClicked: {
-              const minutes = modelData.minutes > 0 ? modelData.minutes : LocalWallpapers.slideshowMinutes
-              Settings.setSlideshow(modelData.minutes > 0, minutes)
-              panel.wallpaperMenu = ""
-            }
+  Rectangle {
+    visible: panel.wallpaperMenu === "slideshow"
+    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 36 }
+    height: slideMenu.implicitHeight + 24
+    radius: 14
+    color: panel.pal.card
+    border.width: 1
+    border.color: Qt.rgba(panel.pal.fg.r, panel.pal.fg.g, panel.pal.fg.b, 0.14)
+    z: 30
+    Column {
+      id: slideMenu
+      x: 12; y: 12
+      width: parent.width - 24
+      spacing: 6
+      Repeater {
+        model: panel.slideshowOptions
+        PanelChip {
+          required property var modelData
+          text: modelData.label
+          active: modelData.value === "off" ? !LocalWallpapers.slideshowEnabled
+            : (LocalWallpapers.slideshowEnabled && LocalWallpapers.slideshowMinutes === modelData.minutes)
+          onClicked: {
+            const minutes = modelData.minutes > 0 ? modelData.minutes : LocalWallpapers.slideshowMinutes
+            Settings.setSlideshow(modelData.minutes > 0, minutes)
+            panel.wallpaperMenu = ""
           }
         }
-        PanelChip {
-          text: "Hanya favorit"
-          active: Settings.slideshowFavoritesOnly
-          onClicked: Settings.setSlideshowFavoritesOnly(!Settings.slideshowFavoritesOnly)
-        }
+      }
+      PanelChip {
+        text: "Hanya favorit"
+        active: Settings.slideshowFavoritesOnly
+        onClicked: Settings.setSlideshowFavoritesOnly(!Settings.slideshowFavoritesOnly)
       }
     }
+  }
 
-    Rectangle {
-      visible: panel.wallpaperMenu === "appearance"
-      width: parent.width
-      height: appearanceCol.implicitHeight + 24
-      radius: 14
-      color: panel.pal.card
-      border.width: 1
-      border.color: Qt.rgba(panel.pal.fg.r, panel.pal.fg.g, panel.pal.fg.b, 0.14)
-      AppearanceControls {
-        id: appearanceCol
-        x: 12; y: 12
-        width: parent.width - 24
-        pal: panel.pal
-      }
+  Rectangle {
+    visible: panel.wallpaperMenu === "appearance"
+    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 36 }
+    height: appearanceCol.implicitHeight + 24
+    radius: 14
+    color: panel.pal.card
+    border.width: 1
+    border.color: Qt.rgba(panel.pal.fg.r, panel.pal.fg.g, panel.pal.fg.b, 0.14)
+    z: 30
+    AppearanceControls {
+      id: appearanceCol
+      x: 12; y: 12
+      width: parent.width - 24
+      pal: panel.pal
     }
   }
 }
