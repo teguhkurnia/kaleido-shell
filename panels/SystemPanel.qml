@@ -8,7 +8,7 @@ import QtQuick
 import "../services"
 import "../components"
 
-// Panel Sistem: audio, jaringan (jika ada), bluetooth (jika ada), profil daya, baterai (jika ada), ringkasan
+// Panel Sistem: audio, jaringan (jika ada), bluetooth (jika ada), baterai (jika ada), ringkasan
 Item {
   id: panel
   property var pal: Theme.resolvePalette(parent)
@@ -133,19 +133,6 @@ Item {
     }
   }
 
-  // Profil daya (hanya jika power-profiles-daemon tersedia)
-  property var powerProfiles: []
-  property string currentProfile: ""
-
-  function refreshPowerProfiles() {
-    if (!powerListProc.running) powerListProc.running = true
-  }
-
-  function setPowerProfile(value) {
-    if (powerSetProc.running) return
-    powerSetProc.exec(["powerprofilesctl", "set", value])
-  }
-
   // Ringkasan sistem
   property string uptimeText: "-"
   property string loadText: "-"
@@ -154,13 +141,6 @@ Item {
   property var topProcs: []
   property int ramPercent: 0
   property int diskPercent: 0
-
-  function powerLabel(value) {
-    if (value === "performance") return "Performa"
-    if (value === "balanced") return "Seimbang"
-    if (value === "power-saver") return "Hemat"
-    return value
-  }
 
   function formatUptime(sec) {
     const s = Math.max(0, Math.floor(sec))
@@ -286,38 +266,6 @@ Item {
     }
   }
 
-  Process {
-    id: powerListProc
-    command: ["powerprofilesctl", "list"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        const out = []
-        let cur = ""
-        for (const raw of text.split("\n")) {
-          const m = raw.match(/^\s*(\*)?\s*(performance|balanced|power-saver):/)
-          if (!m) continue
-          if (out.indexOf(m[2]) === -1) out.push(m[2])
-          if (m[1]) cur = m[2]
-        }
-        panel.powerProfiles = out
-        panel.currentProfile = cur
-      }
-    }
-    onExited: (exitCode, exitStatus) => {
-      if (exitCode !== 0) {
-        panel.powerProfiles = []
-        panel.currentProfile = ""
-      }
-    }
-  }
-
-  Process {
-    id: powerSetProc
-    onExited: (exitCode, exitStatus) => {
-      panel.refreshPowerProfiles()
-    }
-  }
-
   Timer {
     interval: 10000
     running: panel.visible
@@ -340,14 +288,6 @@ Item {
       if (!sensorsProc.running) sensorsProc.running = true
       if (!psProc.running) psProc.running = true
     }
-  }
-
-  Timer {
-    interval: 15000
-    running: panel.visible
-    repeat: true
-    triggeredOnStart: true
-    onTriggered: panel.refreshPowerProfiles()
   }
 
   Flickable {
@@ -546,26 +486,6 @@ Item {
                   onClicked: panel.toggleBtDevice(modelData)
                 }
               }
-            }
-          }
-        }
-      }
-
-      SectionCard {
-        visible: panel.powerProfiles.length > 1
-        title: "Profil daya"
-
-        Flow {
-          width: parent.width
-          spacing: 6
-
-          Repeater {
-            model: panel.powerProfiles
-            PanelChip {
-              required property string modelData
-              text: panel.powerLabel(modelData)
-              active: panel.currentProfile === modelData
-              onClicked: panel.setPowerProfile(modelData)
             }
           }
         }

@@ -113,12 +113,11 @@ Rectangle {
     { label: "Alpha Coders", value: "alphacoders" }
   ]
   readonly property var tabs: [
-    { label: "Utama", value: "utama", icon: "home", tip: "Utama — kontrol cepat" },
-    { label: "Wallpaper", value: "wallpaper", icon: "image", tip: "Wallpaper — sumber, urutan & slideshow" },
-    { label: "Sistem", value: "sistem", icon: "tune", tip: "Sistem — audio, profil daya & ringkasan" },
-    { label: "Info", value: "info", icon: "notifications", tip: "Info — notifikasi & tampilan" }
+    { label: "Utama", value: "utama", icon: "home", tip: "Utama — kontrol cepat & notifikasi" },
+    { label: "Wallpaper", value: "wallpaper", icon: "image", tip: "Wallpaper — sumber, tampilan & slideshow" },
+    { label: "Sistem", value: "sistem", icon: "tune", tip: "Sistem — audio & ringkasan" }
   ]
-  readonly property string tabTitle: hub.tab === "wallpaper" ? "Wallpaper" : (hub.tab === "sistem" ? "Sistem" : (hub.tab === "info" ? "Info" : "Utama"))
+  readonly property string tabTitle: hub.tab === "wallpaper" ? "Wallpaper" : (hub.tab === "sistem" ? "Sistem" : "Utama")
   readonly property var sinkAudio: Pipewire.defaultAudioSink?.audio ?? null
   readonly property int volumePercent: Math.round((hub.sinkAudio?.volume ?? 0) * 100)
   readonly property bool hasBattery: UPower.displayDevice.isLaptopBattery
@@ -894,7 +893,7 @@ Rectangle {
           topMargin: 10; bottomMargin: 12
         }
         x: 12
-        width: hub.tab === "utama" || hub.tab === "info"
+        width: hub.tab === "utama"
           ? Math.max(380, Math.min(500, parent.width * 0.30))
           : parent.width * 0.30
         radius: 20
@@ -985,7 +984,7 @@ Rectangle {
           // ================= TAB UTAMA =================
           Item {
             id: homeTab
-            visible: hub.tab === "utama" || hub.tab === "info"
+            visible: hub.tab === "utama"
             anchors.fill: parent
 
             Flickable {
@@ -1082,7 +1081,6 @@ Rectangle {
                 }
 
                 SectionCard {
-                  visible: hub.tab === "info"
                   title: "Notifikasi"
 
                   Item {
@@ -1153,138 +1151,6 @@ Rectangle {
                   }
                 }
 
-                SectionCard {
-                  visible: hub.tab === "info"
-                  title: "Tampilan"
-
-                  Flow {
-                    width: parent.width
-                    spacing: 6
-
-                    Repeater {
-                      model: hub.modes
-                      IconChip {
-                        required property var modelData
-                        icon: modelData.icon
-                        active: pal.matugenMode === modelData.value
-                        tooltip: "Mode palette: " + modelData.label
-                        onClicked: hub.setMode(modelData.value)
-                      }
-                    }
-
-                    PanelChip {
-                      text: "Jadwal 06:00–18:00"
-                      active: pal.autoThemeSchedule
-                      tooltip: "Jadwal tema otomatis: " + (pal.autoThemeSchedule ? "Ya" : "Tidak")
-                      onClicked: hub.toggleThemeSchedule()
-                    }
-                  }
-
-                  Flow {
-                    width: parent.width
-                    spacing: 6
-
-                    Repeater {
-                      model: hub.schemes
-                      PanelChip {
-                        required property var modelData
-                        text: modelData.label
-                        active: pal.matugenType === modelData.value
-                        onClicked: hub.setScheme(modelData.value)
-                      }
-                    }
-                  }
-
-                  Rectangle {
-                    id: autoWallButton
-                    width: parent.width
-                    height: 36
-                    radius: 18
-                    color: pal.autoWallpaperPalette
-                      ? pal.accent
-                      : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
-                    border.width: pal.autoWallpaperPalette ? 0 : 1
-                    border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
-
-                    Text {
-                      anchors.centerIn: parent
-                      text: "Ikuti wallpaper"
-                      color: pal.autoWallpaperPalette ? pal.bg : pal.fg
-                      font.pixelSize: 12
-                      font.weight: Font.DemiBold
-                    }
-
-                    MouseArea {
-                      anchors.fill: parent
-                      hoverEnabled: true
-                      cursorShape: Qt.PointingHandCursor
-                      onClicked: hub.toggleAuto()
-                    }
-                  }
-
-                  Text {
-                    visible: (Settings.colorHistory ?? []).length > 0
-                    text: "Warna terakhir"
-                    color: pal.dim
-                    font.pixelSize: 10
-                  }
-
-                  Flow {
-                    visible: (Settings.colorHistory ?? []).length > 0
-                    width: parent.width
-                    spacing: 6
-
-                    Repeater {
-                      model: Settings.colorHistory ?? []
-
-                      Rectangle {
-                        id: colorSwatch
-                        required property string modelData
-                        width: swatchRow.implicitWidth + 18
-                        height: 26
-                        radius: 13
-                        color: swatchMouse.containsMouse
-                          ? Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
-                          : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
-                        border.width: 1
-                        border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
-
-                        Row {
-                          id: swatchRow
-                          anchors.centerIn: parent
-                          spacing: 6
-
-                          Rectangle {
-                            width: 14; height: 14; radius: 7
-                            color: colorSwatch.modelData
-                            border.width: 1
-                            border.color: Qt.rgba(1, 1, 1, 0.25)
-                          }
-
-                          Text {
-                            text: colorSwatch.modelData
-                            color: pal.fg
-                            font.pixelSize: 10
-                          }
-                        }
-
-                        MouseArea {
-                          id: swatchMouse
-                          anchors.fill: parent
-                          hoverEnabled: true
-                          cursorShape: Qt.PointingHandCursor
-                          onClicked: hub.copyColor(colorSwatch.modelData)
-                        }
-
-                        HoverTip {
-                          anchorItem: colorSwatch
-                          text: "Salin " + colorSwatch.modelData
-                          visible: swatchMouse.containsMouse
-                        }
-                      }
-                    }
-                  }
-                }
               }
             }
           }
@@ -1407,6 +1273,138 @@ Rectangle {
                       text: modelData.label
                       active: hub.orientation === modelData.value
                       onClicked: hub.setOrientation(modelData.value)
+                    }
+                  }
+                }
+              }
+
+              SectionCard {
+                title: "Tampilan"
+
+                Flow {
+                  width: parent.width
+                  spacing: 6
+
+                  Repeater {
+                    model: hub.modes
+                    IconChip {
+                      required property var modelData
+                      icon: modelData.icon
+                      active: pal.matugenMode === modelData.value
+                      tooltip: "Mode palette: " + modelData.label
+                      onClicked: hub.setMode(modelData.value)
+                    }
+                  }
+
+                  PanelChip {
+                    text: "Jadwal 06:00–18:00"
+                    active: pal.autoThemeSchedule
+                    tooltip: "Jadwal tema otomatis: " + (pal.autoThemeSchedule ? "Ya" : "Tidak")
+                    onClicked: hub.toggleThemeSchedule()
+                  }
+                }
+
+                Flow {
+                  width: parent.width
+                  spacing: 6
+
+                  Repeater {
+                    model: hub.schemes
+                    PanelChip {
+                      required property var modelData
+                      text: modelData.label
+                      active: pal.matugenType === modelData.value
+                      onClicked: hub.setScheme(modelData.value)
+                    }
+                  }
+                }
+
+                Rectangle {
+                  id: autoWallButton
+                  width: parent.width
+                  height: 36
+                  radius: 18
+                  color: pal.autoWallpaperPalette
+                    ? pal.accent
+                    : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
+                  border.width: pal.autoWallpaperPalette ? 0 : 1
+                  border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
+
+                  Text {
+                    anchors.centerIn: parent
+                    text: "Ikuti wallpaper"
+                    color: pal.autoWallpaperPalette ? pal.bg : pal.fg
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                  }
+
+                  MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: hub.toggleAuto()
+                  }
+                }
+
+                Text {
+                  visible: (Settings.colorHistory ?? []).length > 0
+                  text: "Warna terakhir"
+                  color: pal.dim
+                  font.pixelSize: 10
+                }
+
+                Flow {
+                  visible: (Settings.colorHistory ?? []).length > 0
+                  width: parent.width
+                  spacing: 6
+
+                  Repeater {
+                    model: Settings.colorHistory ?? []
+
+                    Rectangle {
+                      id: colorSwatch
+                      required property string modelData
+                      width: swatchRow.implicitWidth + 18
+                      height: 26
+                      radius: 13
+                      color: swatchMouse.containsMouse
+                        ? Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.10)
+                        : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55)
+                      border.width: 1
+                      border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+
+                      Row {
+                        id: swatchRow
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        Rectangle {
+                          width: 14; height: 14; radius: 7
+                          color: colorSwatch.modelData
+                          border.width: 1
+                          border.color: Qt.rgba(1, 1, 1, 0.25)
+                        }
+
+                        Text {
+                          text: colorSwatch.modelData
+                          color: pal.fg
+                          font.pixelSize: 10
+                        }
+                      }
+
+                      MouseArea {
+                        id: swatchMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: hub.copyColor(colorSwatch.modelData)
+                      }
+
+                      HoverTip {
+                        anchorItem: colorSwatch
+                        text: "Salin " + colorSwatch.modelData
+                        visible: swatchMouse.containsMouse
+                      }
                     }
                   }
                 }
