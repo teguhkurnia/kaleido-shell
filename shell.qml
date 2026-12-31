@@ -17,6 +17,7 @@ ShellRoot {
 
       ScreenPalette { id: screenPalette; screenName: scope.modelData.name }
 
+      MinimalBackdrop { screen: scope.modelData; pal: screenPalette }
       Bar { screen: scope.modelData; pal: screenPalette }
       DesktopClock { screen: scope.modelData; pal: screenPalette }
       VolumeOsd { screen: scope.modelData; pal: screenPalette }

@@ -13,6 +13,8 @@ Item {
   property bool open: false
   property real anchorX: 0
   property bool showArtist: false
+  property bool flat: false
+  property bool hideIcon: false
 
   readonly property real cardW: 360
   readonly property real pillCenterX: root.anchorX + root.width / 2
@@ -45,10 +47,14 @@ Item {
 
   Pill {
     id: mediaPill
+    color: root.flat ? "transparent" : root.pal.card
 
-    BarIcon { text: root.player?.isPlaying ? "pause" : "music_note" }
+    BarIcon {
+      visible: !root.hideIcon
+      text: root.player?.isPlaying ? "pause" : "music_note"
+    }
     BarLabel {
-      width: Math.min(implicitWidth, root.showArtist ? 280 : 180)
+      width: Math.min(implicitWidth, root.showArtist ? 220 : 180)
       elide: Text.ElideRight
       text: {
         const title = String(root.player?.trackTitle ?? "")

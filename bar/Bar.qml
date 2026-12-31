@@ -12,6 +12,9 @@ PanelWindow {
   readonly property bool portrait: screen.height > screen.width
   readonly property bool secondary: screen !== Quickshell.screens[0]
   readonly property bool minimal: Settings.layoutMode === "minimal"
+  readonly property int minimalMarginX: Math.round((screen?.width ?? 0) * 0.048)
+  readonly property int minimalMarginY: Math.round((screen?.height ?? 0) * 0.05)
+  readonly property int minimalHeight: minimalMarginY + 32
 
   function openControlCenter(tab) {
     controlCenter.openTab(tab ?? "utama")
@@ -23,15 +26,15 @@ PanelWindow {
   }
 
   anchors { left: true; right: true; top: true }
-  implicitHeight: minimal ? 40 : pal.barHeight + pal.corner
-  exclusiveZone: minimal ? 40 : pal.barHeight
+  implicitHeight: minimal ? minimalHeight : pal.barHeight + pal.corner
+  exclusiveZone: minimal ? minimalHeight : pal.barHeight
   color: "transparent"
   mask: Region { item: bar.minimal ? minimalMask : barBg }
 
   Item {
     id: minimalMask
     width: parent.width
-    height: 40
+    height: bar.minimalHeight
   }
 
   Rectangle {
@@ -120,8 +123,8 @@ PanelWindow {
     id: controlCenter
     barWindow: bar
     pal: bar.pal
-    x: bar.minimal ? 11 : 10
-    y: 5
+    x: bar.minimal ? bar.minimalMarginX + 4 : 10
+    y: bar.minimal ? bar.minimalMarginY + 1 : 5
   }
 
   SettingsWindow {

@@ -4,7 +4,7 @@ import QtQuick
 import "../services"
 import "../components"
 
-// Topbar minimal: pill kiri (workspace), media di tengah, aksi di kanan
+// Topbar minimal: konten duduk di tab gelap pada kartu wallpaper rounded
 Item {
   id: root
   property var pal: Theme.resolvePalette(parent)
@@ -12,20 +12,26 @@ Item {
 
   signal settingsRequested()
 
-  // Pill kiri: tombol ControlCenter (sparkle) berada di atas pill dari Bar.qml
-  Rectangle {
-    x: 8
-    y: 4
-    width: 128
-    height: 32
-    radius: 16
-    color: pal.card
-    border.width: 1
-    border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+  readonly property int screenW: barWindow.screen?.width ?? width
+  readonly property int screenH: barWindow.screen?.height ?? height
+  readonly property int marginX: Math.round(screenW * 0.048)
+  readonly property int marginY: Math.round(screenH * 0.05)
+  readonly property int tabH: 32
+  readonly property int leftW: 142
+  readonly property int rightW: 148
+  readonly property int centerW: Math.min(340, Math.round(screenW * 0.14) + 160)
+
+  SystemClock { id: miniClock; precision: SystemClock.Minutes }
+
+  // Tab kiri: tombol sparkle ControlCenter overlay dari Bar.qml; deretan dot workspace
+  Item {
+    x: root.marginX
+    y: root.marginY
+    width: root.leftW
+    height: root.tabH
 
     Row {
-      x: 42
-      anchors.verticalCenter: parent.verticalCenter
+      anchors { left: parent.left; leftMargin: 42; verticalCenter: parent.verticalCenter }
       spacing: 5
 
       Repeater {
@@ -54,28 +60,52 @@ Item {
     }
   }
 
-  // Media di tengah
-  MediaPill {
-    id: centerMedia
-    barWindow: root.barWindow
-    showArtist: true
-    anchors.horizontalCenter: parent.horizontalCenter
-    y: 5
-  }
-
-  // Pill kanan: Settings, DND, Brightness/ControlCenter, Power
-  Rectangle {
-    anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-    height: 32
-    radius: 16
-    width: rightRow.implicitWidth + 12
-    color: pal.card
-    border.width: 1
-    border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+  // Tab tengah: jam + indikator media + judul/artis
+  Item {
+    x: Math.round(root.width / 2 - root.centerW / 2)
+    y: root.marginY
+    width: root.centerW
+    height: root.tabH
 
     Row {
-      id: rightRow
       anchors.centerIn: parent
+      spacing: 7
+
+      Text {
+        anchors.verticalCenter: parent.verticalCenter
+        text: Qt.formatDateTime(miniClock.date, "h:mm AP")
+        color: root.pal.fg
+        font.pixelSize: 10
+        font.weight: Font.Medium
+      }
+
+      Text {
+        anchors.verticalCenter: parent.verticalCenter
+        text: "graphic_eq"
+        font.family: "Material Symbols Rounded"
+        font.pixelSize: 13
+        color: root.pal.accent
+      }
+
+      MediaPill {
+        barWindow: root.barWindow
+        showArtist: true
+        flat: true
+        hideIcon: true
+        anchors.verticalCenter: parent.verticalCenter
+      }
+    }
+  }
+
+  // Tab kanan: Settings, DND, ControlCenter/brightness, Power
+  Item {
+    x: root.width - root.marginX - root.rightW
+    y: root.marginY
+    width: root.rightW
+    height: root.tabH
+
+    Row {
+      anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
       spacing: 2
 
       Item {
@@ -85,7 +115,7 @@ Item {
           text: "tune"
           font.family: "Material Symbols Rounded"
           font.pixelSize: 16
-          color: pal.fg
+          color: root.pal.fg
         }
         MouseArea {
           anchors.fill: parent
@@ -101,7 +131,7 @@ Item {
           text: Notifier.dnd ? "notifications_off" : "notifications"
           font.family: "Material Symbols Rounded"
           font.pixelSize: 16
-          color: Notifier.dnd ? pal.accent : pal.fg
+          color: Notifier.dnd ? root.pal.accent : root.pal.fg
         }
         MouseArea {
           anchors.fill: parent
@@ -117,7 +147,7 @@ Item {
           text: "brightness_6"
           font.family: "Material Symbols Rounded"
           font.pixelSize: 16
-          color: pal.fg
+          color: root.pal.fg
         }
         MouseArea {
           anchors.fill: parent
