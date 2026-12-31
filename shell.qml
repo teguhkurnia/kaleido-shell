@@ -1,5 +1,8 @@
 import Quickshell
 import QtQuick
+import "services"
+import "bar"
+import "windows"
 
 ShellRoot {
   Lock { }
@@ -24,4 +27,5 @@ ShellRoot {
     }
   }
 }
+
 

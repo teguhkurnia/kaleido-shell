@@ -2,7 +2,7 @@
 
 Konfigurasi [Quickshell](https://quickshell.org) pribadi untuk Arch Linux + Hyprland (Wayland): topbar, panel kontrol serba-guna, notifikasi, launcher, lock screen, OSD, polkit dialog, idle management, dan palet warna yang mengikuti wallpaper.
 
-![Tampilan desktop bersih](screenshot.png)
+![Tampilan desktop bersih](assets/screenshot.png)
 
 ## Fitur
 
@@ -25,7 +25,7 @@ Konfigurasi [Quickshell](https://quickshell.org) pribadi untuk Arch Linux + Hypr
 - **Launcher & picker** — aplikasi (`DesktopEntries`), clipboard (`cliphist`), emoji (data gemoji/oh-my-zsh), kalkulator/konversi (`=` atau ekspresi matematika via `qalc`), dan window switcher (`SUPER + Tab`) dalam satu overlay pencarian dengan keyboard.
 - **Pusat daya** — modal konfirmasi untuk Kunci, Logout, Tidur, Restart, Matikan.
 - **Kunci layar** — `WlSessionLock` (ext-session-lock-v1) + PAM (`/etc/pam.d/login`), wallpaper + jam + input sandi dengan spinner, menggantikan hyprlock.
-- **Login boot (opsional, greetd)** — `Greeter.qml` adalah greeter Quickshell berbasis `Quickshell.Services.Greetd` (dijalankan greetd di dalam `cage`, bukan SDDM); pemasangan lewat wizard `~/.local/bin/setup-kaleido-greetd.sh` (butuh sudo).
+- **Login boot (opsional, greetd)** — `greeter/Greeter.qml` adalah greeter Quickshell berbasis `Quickshell.Services.Greetd` (dijalankan greetd di dalam `cage`, bukan SDDM); pemasangan lewat wizard `~/.local/bin/setup-kaleido-greetd.sh` (butuh sudo).
 - **Volume OSD** dan **Desktop clock** di sudut kanan atas.
 - **Cek kompatibilitas Qt** — wrapper startup `~/.local/bin/kaleido-quickshell.sh` menjalankan `qs --private-check-compat` hanya saat versi Qt berubah, menulis `~/.local/state/quickshell/qs-compat-check.log`, dan memberi notifikasi peringatan bila Quickshell perlu di-rebuild.
 
@@ -102,7 +102,7 @@ qs ipc call notif clear
    ```bash
    ~/.local/bin/setup-kaleido-greetd.sh
    ```
-   Wizard memasang `greetd` + `cage`, menyalin `Greeter.qml` ke `/usr/local/share/kaleido-greeter/shell.qml`, menulis `/etc/greetd/config.toml`, lalu menukar `display-manager.service` dari SDDM ke greetd. Sesi yang sedang berjalan tidak dihentikan; reboot manual setelah selesai.
+   Wizard memasang `greetd` + `cage`, menyalin `greeter/Greeter.qml` ke `/usr/local/share/kaleido-greeter/shell.qml`, menulis `/etc/greetd/config.toml`, lalu menukar `display-manager.service` dari SDDM ke greetd. Sesi yang sedang berjalan tidak dihentikan; reboot manual setelah selesai.
    Rollback bila login greetd bermasalah (dari TTY `Ctrl+Alt+F2`): `sudo systemctl disable greetd.service`, `sudo systemctl enable sddm.service`, lalu `sudo reboot`.
 9. Jika `kaleido-quickshell.sh` melaporkan peringatan kompatibilitas Qt (mis. Quickshell dibangun untuk Qt 6.12.0 tetapi sistem 6.12.1), rebuild paket Quickshell dari AUR setelah pembaruan Qt; log detail ada di `~/.local/state/quickshell/qs-compat-check.log`.
 
@@ -118,6 +118,24 @@ chmod 600 ~/.config/alphacoders.key
 Tanpa key, pilih chip sumber **Wallhaven** di tab `Wallpaper` (tidak memerlukan key). Filter orientasi **Portrait** pada Alpha Coders memakai koleksi mobile (`content_type=mobile_wallpaper`, 1080×1920), sedangkan Lanskap/Semua memakai wallpaper desktop. Hasil pencarian di-cache 10 menit di memori; tombol refresh memaksa pengambilan baru.
 
 ## Struktur File
+
+Struktur folder mengikuti domain: `shell.qml` tetap di root sebagai entry config default, komponen kecil di `components/`, widget bar di `bar/`, Pusat Kontrol di `panels/`, jendela mandiri/overlay di `windows/`, singleton/state di `services/` (dengan `services/qmldir` untuk deklarasi singleton), dan greeter boot terpisah di `greeter/`.
+
+```text
+.
+├── shell.qml
+├── services/        Theme, Settings, ScreenPalette, Notifier, Ipc, Osd, dll + qmldir
+├── components/      BarIcon, BarLabel, HoverTip, IconChip, Pill, PanelChip, SectionCard, MeterBar, NotificationCard, SavedNotificationCard
+├── bar/             Bar, Workspaces, ClockPill, StatusArea, MediaPill, Tray*, PrivacyIndicator, RecorderIndicator, PowerButton
+├── panels/          ControlCenter, SystemPanel
+├── windows/         DesktopClock, VolumeOsd, BrightnessOsd, DimOverlay, NotificationPopups, Launcher, Lock, PolkitDialog
+├── greeter/         Greeter.qml (standalone greetd config)
+├── assets/          screenshot.png
+├── README.md, AGENTS.md, .gitignore
+└── settings.json    runtime (gitignored)
+```
+
+Nama file di tabel mengikuti folder pada struktur di atas (mis. `Theme.qml` → `services/Theme.qml`, `ControlCenter.qml` → `panels/ControlCenter.qml`, `Bar.qml` → `bar/Bar.qml`).
 
 | File | Peran |
 |---|---|
@@ -147,7 +165,7 @@ Tanpa key, pilih chip sumber **Wallhaven** di tab `Wallpaper` (tidak memerlukan 
 | `SavedNotificationCard.qml`, `NotificationPopups.qml`, `NotificationCard.qml` | Riwayat notifikasi tersimpan, popup notifikasi dan kartunya |
 | `PowerButton.qml` | Modal pusat daya |
 | `Lock.qml` | Kunci layar (ext-session-lock + PAM) |
-| `Greeter.qml` | Greeter login boot greetd (`FloatingWindow` + `Quickshell.Services.Greetd`); dijalankan di dalam cage, tidak di-instantiate oleh `shell.qml` |
+| `greeter/Greeter.qml` | Greeter login boot greetd (`FloatingWindow` + `Quickshell.Services.Greetd`); dijalankan di dalam cage, tidak di-instantiate oleh `shell.qml` |
 | `DesktopClock.qml`, `Workspaces.qml`, `Pill.qml`, `BarIcon.qml`, `BarLabel.qml` | Jam desktop, pill workspace dan komponen kecil bar |
 
 Panduan pengembangan/AI ada di [`AGENTS.md`](AGENTS.md).
@@ -160,6 +178,6 @@ Panduan pengembangan/AI ada di [`AGENTS.md`](AGENTS.md).
 - Perubahan palet/notifikasi/lock dapat diverifikasi lewat `qs log -t 50` (auto-reload) dan `qs ipc show`.
 - Pemeriksaan statis:
   ```bash
-  /usr/lib/qt6/bin/qmllint *.qml
+  /usr/lib/qt6/bin/qmllint shell.qml services/*.qml components/*.qml bar/*.qml panels/*.qml windows/*.qml greeter/*.qml
   ```
   (gunakan path Qt6 absolut; `qmllint` di PATH adalah Qt5).
