@@ -11,13 +11,17 @@ Item {
   id: panel
   property var pal: Theme.resolvePalette(parent)
 
-  // Audio
+  // Audio: track semua kandidat sink/source agar pilihan device lengkap dan reaktif
   PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
+  PwObjectTracker { objects: panel.audioSinkCandidates }
+  PwObjectTracker { objects: panel.audioSourceCandidates }
   PwObjectTracker { objects: panel.appStreams }
-  readonly property var audioSinks: (Pipewire.nodes.values ?? []).filter(n =>
-    n && n.ready && n.isSink && !n.isStream && ((n.type & PwNodeType.AudioSink) !== 0))
-  readonly property var audioSources: (Pipewire.nodes.values ?? []).filter(n =>
-    n && n.ready && !n.isSink && !n.isStream && ((n.type & PwNodeType.AudioSource) !== 0))
+  readonly property var audioSinkCandidates: (Pipewire.nodes.values ?? []).filter(n =>
+    n && n.isSink && !n.isStream && (n.type & PwNodeType.Audio) !== 0)
+  readonly property var audioSourceCandidates: (Pipewire.nodes.values ?? []).filter(n =>
+    n && !n.isSink && !n.isStream && (n.type & PwNodeType.Audio) !== 0)
+  readonly property var audioSinks: audioSinkCandidates.filter(n => n.ready)
+  readonly property var audioSources: audioSourceCandidates.filter(n => n.ready)
   readonly property bool hasAudio: audioSinks.length > 0 || audioSources.length > 0
   readonly property var appStreams: (Pipewire.nodes.values ?? []).filter(n =>
     n && n.isStream && n.isSink && (n.type & PwNodeType.Audio) !== 0)
@@ -29,7 +33,7 @@ Item {
 
   function audioName(node) {
     if (!node) return ""
-    return String(node.description || node.nickname || node.name || ("#" + node.id))
+    return String(node.description || node.nickname || node.properties?.["node.description"] || node.name || ("#" + node.id))
   }
 
   function setSink(node) {
@@ -359,7 +363,7 @@ Item {
 
       SectionCard {
         visible: panel.audioSinks.length > 0
-        title: "Output audio"
+        title: "Perangkat output"
 
         Flow {
           width: parent.width
@@ -369,8 +373,13 @@ Item {
             model: panel.audioSinks
             PanelChip {
               required property var modelData
+              readonly property bool selected: Pipewire.defaultAudioSink?.id === modelData?.id
+              icon: selected ? "radio_button_checked" : "radio_button_unchecked"
               text: panel.audioName(modelData)
-              active: Pipewire.defaultAudioSink?.id === modelData?.id
+              active: selected
+              tooltip: selected
+                ? "Output audio aktif: " + panel.audioName(modelData)
+                : "Jadikan output audio default: " + panel.audioName(modelData)
               onClicked: panel.setSink(modelData)
             }
           }
@@ -379,7 +388,7 @@ Item {
 
       SectionCard {
         visible: panel.audioSources.length > 0
-        title: "Input audio"
+        title: "Perangkat input"
 
         Flow {
           width: parent.width
@@ -389,8 +398,13 @@ Item {
             model: panel.audioSources
             PanelChip {
               required property var modelData
+              readonly property bool selected: Pipewire.defaultAudioSource?.id === modelData?.id
+              icon: selected ? "radio_button_checked" : "radio_button_unchecked"
               text: panel.audioName(modelData)
-              active: Pipewire.defaultAudioSource?.id === modelData?.id
+              active: selected
+              tooltip: selected
+                ? "Input audio aktif: " + panel.audioName(modelData)
+                : "Jadikan input audio default: " + panel.audioName(modelData)
               onClicked: panel.setSource(modelData)
             }
           }
