@@ -871,7 +871,10 @@ Rectangle {
   width: 30
   height: 30
   radius: 15
+  scale: hub.open ? 1.08 : (btnMouse.containsMouse ? 1.06 : 1)
   color: hub.open || btnMouse.containsMouse ? pal.accent : pal.card
+  Behavior on scale { NumberAnimation { duration: Theme.motionDuration("fastSpatial"); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.motionCurve("fastSpatial") } }
+  Behavior on color { ColorAnimation { duration: 160; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.31, 0.94, 0.34, 1, 1, 1] } }
 
   BarIcon {
     anchors.centerIn: parent
@@ -947,8 +950,9 @@ Rectangle {
       property: "x"
       from: modal.hiddenX()
       to: 12
-      duration: 260
-      easing.type: Easing.OutCubic
+      duration: Theme.motionDuration("normal")
+      easing.type: Easing.BezierSpline
+      easing.bezierCurve: Theme.motionCurve("emphasized")
     }
 
     NumberAnimation {
@@ -956,8 +960,9 @@ Rectangle {
       target: panel
       property: "x"
       to: modal.hiddenX()
-      duration: 200
-      easing.type: Easing.InCubic
+      duration: Theme.motionDuration("small")
+      easing.type: Easing.BezierSpline
+      easing.bezierCurve: Theme.motionCurve("standard")
       onFinished: if (!hub.open) modal.shown = false
     }
 
@@ -966,8 +971,9 @@ Rectangle {
       target: backdrop
       property: "opacity"
       to: 1
-      duration: 220
-      easing.type: Easing.OutCubic
+      duration: Theme.motionDuration("defaultEffects")
+      easing.type: Easing.BezierSpline
+      easing.bezierCurve: Theme.motionCurve("defaultEffects")
     }
 
     NumberAnimation {
@@ -975,8 +981,9 @@ Rectangle {
       target: backdrop
       property: "opacity"
       to: 0
-      duration: 180
-      easing.type: Easing.InCubic
+      duration: Theme.motionDuration("fastEffects")
+      easing.type: Easing.BezierSpline
+      easing.bezierCurve: Theme.motionCurve("fastEffects")
     }
 
     Rectangle {
@@ -1056,6 +1063,9 @@ Rectangle {
               width: (tabBar.width - tabBar.spacing * (hub.tabs.length - 1)) / hub.tabs.length
               height: 36
               radius: 10
+              scale: tabMouse.pressed ? 0.96 : (tabMouse.containsMouse ? 1.025 : 1)
+              Behavior on scale { NumberAnimation { duration: Theme.motionDuration("fastSpatial"); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.motionCurve("fastSpatial") } }
+              Behavior on color { ColorAnimation { duration: 160; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.31, 0.94, 0.34, 1, 1, 1] } }
               color: hub.tab === modelData.value
                 ? pal.accent
                 : (tabMouse.containsMouse

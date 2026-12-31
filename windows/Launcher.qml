@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import QtQuick
 import "../services"
+import "../components"
 
 PanelWindow {
   id: launcher
@@ -500,7 +501,10 @@ PanelWindow {
   }
 
   onVisibleChanged: {
-    if (visible) queryInput.forceActiveFocus()
+    if (visible) {
+      queryInput.forceActiveFocus()
+      openAnim.restart()
+    }
   }
   onResultsChanged: {
     if (launcher.selected >= launcher.results.length) {
@@ -519,9 +523,17 @@ PanelWindow {
   Rectangle {
     id: backdrop
     anchors.fill: parent
+    opacity: 0
     color: Qt.rgba(0, 0, 0, 0.45)
     focus: true
     Keys.onEscapePressed: launcher.close()
+
+    ParallelAnimation {
+      id: openAnim
+      NumberAnimation { target: backdrop; property: "opacity"; from: 0; to: 1; duration: Theme.motionDuration("fastEffects"); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.motionCurve("fastEffects") }
+      NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: Theme.motionDuration("fastEffects"); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.motionCurve("fastEffects") }
+      NumberAnimation { target: card; property: "scale"; from: 0.96; to: 1; duration: Theme.motionDuration("defaultSpatial"); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.motionCurve("defaultSpatial") }
+    }
 
     // Klik area luar kartu untuk menutup
     MouseArea {
@@ -535,6 +547,9 @@ PanelWindow {
       width: Math.min(700, parent.width - 80)
       height: Math.min(460, parent.height - 200)
       radius: 18
+      opacity: 0
+      scale: 0.96
+      transformOrigin: Item.Center
       color: Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.94)
       border.width: 1
       border.color: pal.card

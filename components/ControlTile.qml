@@ -17,10 +17,13 @@ Rectangle {
   width: 80
   height: width + 10
   radius: 18
+  scale: tileMouse.pressed ? 0.96 : (tileMouse.containsMouse && tile.enabled ? 1.025 : 1)
   color: active ? pal.accent : pal.card
   opacity: enabled ? 1 : 0.48
   border.width: active ? 0 : 1
   border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+  Behavior on scale { NumberAnimation { duration: Theme.motionDuration("fastSpatial"); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.motionCurve("fastSpatial") } }
+  Behavior on color { ColorAnimation { duration: 160; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.31, 0.94, 0.34, 1, 1, 1] } }
 
   Column {
     anchors.centerIn: parent

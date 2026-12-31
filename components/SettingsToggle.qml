@@ -25,7 +25,7 @@ Rectangle {
     y: 2
     x: root.checked ? root.width - width - 2 : 2
     color: root.pal.bg
-    Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+    Behavior on x { NumberAnimation { duration: Theme.motionDuration("fastSpatial"); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.motionCurve("fastSpatial") } }
   }
 
   MouseArea {

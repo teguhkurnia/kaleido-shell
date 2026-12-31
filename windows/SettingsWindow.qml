@@ -134,8 +134,13 @@ PanelWindow {
   Component.onCompleted: if (!fontsProc.running) fontsProc.running = true
 
   onVisibleChanged: {
-    if (visible) backdrop.forceActiveFocus()
-    else { schemeOpen = false; fontOpen = false }
+    if (visible) {
+      backdrop.forceActiveFocus()
+      openAnim.restart()
+    } else {
+      schemeOpen = false
+      fontOpen = false
+    }
   }
 
   Rectangle {
@@ -156,9 +161,18 @@ PanelWindow {
       width: Math.min(1000, parent.width - 100)
       height: Math.min(620, parent.height - 90)
       radius: 20
+      opacity: 0
+      scale: 0.96
+      transformOrigin: Item.Center
       color: root.pal.bg
       border.width: 1
       border.color: Qt.rgba(root.pal.fg.r, root.pal.fg.g, root.pal.fg.b, 0.10)
+
+      ParallelAnimation {
+        id: openAnim
+        NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: Theme.motionDuration("fastEffects"); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.motionCurve("fastEffects") }
+        NumberAnimation { target: card; property: "scale"; from: 0.96; to: 1; duration: Theme.motionDuration("defaultSpatial"); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.motionCurve("defaultSpatial") }
+      }
 
       MouseArea {
         anchors.fill: parent

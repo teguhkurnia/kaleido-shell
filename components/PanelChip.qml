@@ -18,6 +18,7 @@ Rectangle {
   height: 28
   radius: 14
   opacity: enabled ? 1 : 0.55
+  scale: mouse.pressed ? 0.95 : (mouse.containsMouse && enabled ? 1.035 : 1)
   color: active
     ? pal.accent
     : (mouse.containsMouse && enabled
@@ -25,6 +26,8 @@ Rectangle {
       : Qt.rgba(pal.bg.r, pal.bg.g, pal.bg.b, 0.55))
   border.width: active ? 0 : 1
   border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.06)
+  Behavior on scale { NumberAnimation { duration: Theme.motionDuration("fastSpatial"); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.motionCurve("fastSpatial") } }
+  Behavior on color { ColorAnimation { duration: 160; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.31, 0.94, 0.34, 1, 1, 1] } }
 
   Row {
     anchors.centerIn: parent
