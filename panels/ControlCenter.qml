@@ -76,6 +76,8 @@ Rectangle {
   ]
   readonly property var modeTiles: quickTiles.slice(0, 5)
   readonly property var actionTiles: quickTiles.slice(5)
+  readonly property bool compactTiles: !!hub.barWindow.portrait && !hub.notchOpen
+  readonly property int tileColumns: hub.compactTiles ? 3 : 5
   readonly property var monitorChoices: ["all"].concat((Quickshell.screens ?? []).map(s => s.name))
   property string apiKey: ""
   property string notifSearch: ""
@@ -1200,7 +1202,7 @@ Rectangle {
         property real notchH: modal.notchBaseH
         x: modal.notchMode ? Math.round((parent.width - width) / 2) : slideX
         y: modal.notchMode ? 0 : 10
-        width: modal.notchMode ? notchW : parent.width * 0.30
+        width: modal.notchMode ? notchW : (hub.barWindow.portrait ? Math.min(400, parent.width - 24) : parent.width * 0.30)
         height: modal.notchMode ? notchH : parent.height - 22
         radius: modal.notchMode ? 0 : 20
         clip: modal.notchMode
@@ -1420,7 +1422,7 @@ Rectangle {
                   Grid {
                     id: modeGrid
                     width: parent.width
-                    columns: 5
+                    columns: hub.tileColumns
                     spacing: 10
 
                     Repeater {
@@ -1428,8 +1430,8 @@ Rectangle {
 
                       ControlTile {
                         required property var modelData
-                        width: (modeGrid.width - modeGrid.spacing * 4) / 5
-                        height: Math.round(width * 0.78)
+                        width: (modeGrid.width - modeGrid.spacing * (hub.tileColumns - 1)) / hub.tileColumns
+                        height: Math.min(84, Math.max(52, Math.round(width * 0.78)))
                         icon: hub.tileIcon(modelData)
                         label: hub.tileLabel(modelData)
                         active: hub.tileActive(modelData)
@@ -1450,7 +1452,7 @@ Rectangle {
                   Grid {
                     id: actionGrid
                     width: parent.width
-                    columns: 5
+                    columns: hub.tileColumns
                     spacing: 10
 
                     Repeater {
@@ -1458,8 +1460,8 @@ Rectangle {
 
                       ControlTile {
                         required property var modelData
-                        width: (actionGrid.width - actionGrid.spacing * 4) / 5
-                        height: Math.round(width * 0.78)
+                        width: (actionGrid.width - actionGrid.spacing * (hub.tileColumns - 1)) / hub.tileColumns
+                        height: Math.min(84, Math.max(52, Math.round(width * 0.78)))
                         icon: hub.tileIcon(modelData)
                         label: hub.tileLabel(modelData)
                         active: hub.tileActive(modelData)
