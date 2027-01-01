@@ -7,6 +7,7 @@ import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import Quickshell.Wayland
 import QtQuick
+import QtQuick.Shapes
 import "../services"
 import "../components"
 
@@ -961,8 +962,30 @@ Rectangle {
       property bool notchMode: false
       readonly property real notchBaseW: Math.min(Theme.minimalCenterWidth, Math.max(0, (hub.barWindow.width ?? 0) - Theme.minimalLeftWidth - Theme.minimalRightWidth))
       readonly property real notchBaseH: Theme.minimalTabHeight
-      readonly property real notchExpandedW: Math.min(480, Math.max(340, (hub.barWindow.screen?.width ?? 0) - 64))
+      readonly property real notchExpandedW: Math.min(516, Math.max(340, (hub.barWindow.screen?.width ?? 0) - 64))
       readonly property real notchExpandedH: Math.min(620, Math.max(120, (hub.barWindow.screen?.height ?? 0) - 80))
+
+      function notchPanelPath(w, h) {
+        if (w <= 0 || h <= 0) return ""
+        const tb = Theme.minimalTopBezel
+        const fw = Theme.minimalFlareWidth
+        const fh = Theme.minimalFlareHeight
+        const r = Math.max(0, Math.min(22, h - tb - fh))
+        const k = r * 0.552285
+        const bodyL = Math.min(fw, w / 2)
+        const bodyR = w - bodyL
+        const bodyTop = Math.min(tb + fh, h)
+        let p = `M 0 0 L ${w} 0 L ${w} ${tb} `
+        p += `C ${w - fw * 0.55} ${tb}, ${w - fw} ${fh * 0.45 + tb}, ${w - fw} ${bodyTop} `
+        p += `L ${bodyR} ${h - r} `
+        p += `C ${bodyR} ${h - r + k}, ${bodyR - r + k} ${h}, ${bodyR - r} ${h} `
+        p += `L ${bodyL + r} ${h} `
+        p += `C ${bodyL + r - k} ${h}, ${bodyL} ${h - r + k}, ${bodyL} ${h - r} `
+        p += `L ${bodyL} ${bodyTop} `
+        p += `C ${bodyL} ${fh * 0.45 + tb}, ${fw * 0.55} ${tb}, 0 ${tb} `
+        p += `Z`
+        return p
+      }
     screen: hub.barWindow.screen
     visible: shown
     WlrLayershell.layer: WlrLayer.Overlay
@@ -1179,16 +1202,28 @@ Rectangle {
         y: modal.notchMode ? 0 : 10
         width: modal.notchMode ? notchW : parent.width * 0.30
         height: modal.notchMode ? notchH : parent.height - 22
-        radius: 20
-        topLeftRadius: modal.notchMode ? 0 : 20
-        topRightRadius: modal.notchMode ? 0 : 20
-        bottomLeftRadius: modal.notchMode ? 22 : 20
-        bottomRightRadius: modal.notchMode ? 22 : 20
+        radius: modal.notchMode ? 0 : 20
         clip: modal.notchMode
         transformOrigin: Item.Top
-        color: pal.bg
+        color: modal.notchMode ? "transparent" : pal.bg
         border.width: modal.notchMode ? 0 : 1
         border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
+
+        // Bentuk notch expand: lekukan cekung kiri/kanan atas dipertahankan
+        Shape {
+          visible: modal.notchMode
+          anchors.fill: parent
+          preferredRendererType: Shape.CurveRenderer
+          layer.enabled: false
+
+          ShapePath {
+            strokeWidth: 0
+            fillColor: pal.bg
+            PathSvg {
+              path: modal.notchPanelPath(panel.width, panel.height)
+            }
+          }
+        }
 
         MouseArea { anchors.fill: parent }
 
@@ -1251,7 +1286,12 @@ Rectangle {
 
         Item {
           id: headingRow
-          anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 14; leftMargin: 16; rightMargin: 14 }
+          anchors {
+            top: parent.top; left: parent.left; right: parent.right
+            topMargin: modal.notchMode ? 10 : 14
+            leftMargin: modal.notchMode ? Theme.minimalFlareWidth + 10 : 16
+            rightMargin: modal.notchMode ? Theme.minimalFlareWidth + 10 : 14
+          }
           height: 28
 
           Row {
@@ -1281,7 +1321,10 @@ Rectangle {
           id: contentArea
           anchors {
             top: headingRow.bottom; left: parent.left; right: parent.right; bottom: parent.bottom
-            topMargin: 10; leftMargin: 14; rightMargin: 14; bottomMargin: 14
+            topMargin: modal.notchMode ? 6 : 10
+            leftMargin: modal.notchMode ? Theme.minimalFlareWidth + 10 : 14
+            rightMargin: modal.notchMode ? Theme.minimalFlareWidth + 10 : 14
+            bottomMargin: 14
           }
 
           // ================= TAB UTAMA (Mode & Aksi) =================
