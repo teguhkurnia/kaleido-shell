@@ -65,7 +65,7 @@ Cross-file contracts:
 |`SectionCard` / `MeterBar`|`SectionCard.qml`, `MeterBar.qml`|ControlCenter/SystemPanel card chrome and meters|
 |`Notifier` singleton: `popups`, `dnd`, `tracked`, `history`, `savedHistory`, `persistedOnly`, `mutedApps`, `dndSchedule`, setter delegates, `popupTimeout`, `dismiss`/`removePopup`/`clearAll`/`toggleDnd`/`invokeAction`, signal `togglePanelRequested()`; IPC target `notif`|`Notifier.qml`|`NotificationPopups.qml`, `NotificationCard.qml`, `SavedNotificationCard.qml`, `ControlCenter.qml`; state `~/.local/state/quickshell/notifier-state.json`|
 |`Ipc` singleton: signals `launcherToggleRequested`/`clipboardToggleRequested`/`emojiToggleRequested`/`windowsToggleRequested`/`powerToggleRequested`/`lockRequested`/`settingsToggleRequested`; IPC target `ui` (`qs ipc call ui settings`)|`Ipc.qml`|`Launcher.qml`, `PowerButton.qml`, `Lock.qml`, `SettingsWindow.qml`; Hyprland keybindings|
-|`Pill.qml`: `default property alias content: row.data`|`Pill.qml`|Children land in internal centered `Row`; `Workspaces`, `ClockPill`, status pills extend it|
+|`Pill.qml`: `default property alias content: row.data`, `property Component background`|`Pill.qml`|Children land in internal centered `Row`; optional background Component renders behind content; `Workspaces` uses it for a sliding active-workspace highlight (`Behavior on x`, fastSpatial/defaultSpatial) positioned at `12 + activeIndex * 30` for 24px cells with 6px gap; `ClockPill`, status pills extend it|
 |`Theme.luaConfig` (bool, default `true`)|`Theme.qml`|Hyprland dispatch syntax in `Workspaces.qml` only|
 
 Key invariants:

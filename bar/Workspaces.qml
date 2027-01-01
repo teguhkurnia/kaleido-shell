@@ -2,11 +2,47 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Widgets
 import QtQuick
+import "../services"
 import "../components"
 
 Pill {
   property int firstWs: 1
   id: pill
+
+  readonly property int activeIndex: {
+    const values = Hyprland.workspaces?.values ?? []
+    for (let i = 0; i < 10; i++) {
+      const wsId = pill.firstWs + i
+      const ws = values.find(w => w?.id === wsId)
+      if (ws?.active) return i
+    }
+    return -1
+  }
+
+  // Background active yang meluncur antar-slot workspace
+  background: Component {
+    Item {
+      width: pill.width
+      height: pill.height
+
+      Rectangle {
+        width: 24
+        height: 24
+        radius: 12
+        y: (pill.height - height) / 2
+        visible: pill.activeIndex >= 0
+        color: pill.pal.accent
+        x: 12 + Math.max(0, pill.activeIndex) * (24 + 6)
+        Behavior on x {
+          NumberAnimation {
+            duration: Theme.motionDuration("fastSpatial")
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.motionCurve("defaultSpatial")
+          }
+        }
+      }
+    }
+  }
 
   Repeater {
     model: 10
@@ -20,7 +56,7 @@ Pill {
 
       anchors.verticalCenter: parent.verticalCenter
       width: 24; height: 24; radius: 12
-      color: ws?.active ? pal.accent : "transparent"
+      color: "transparent"
 
       IconImage {
         anchors.centerIn: parent
