@@ -312,13 +312,14 @@ Rectangle {
     if (hub.open) {
       if (hub.notchOpen) {
         hub.notchHovering = true
+        hub.notchPanelHovered = true
         notchCloseTimer.stop()
       }
       return
     }
     hub.notchOpen = true
     hub.notchHovering = true
-    hub.notchPanelHovered = false
+    hub.notchPanelHovered = true
     notchCloseTimer.stop()
     hub.open = true
     hub.tab = "utama"
@@ -958,13 +959,17 @@ Rectangle {
       id: modal
       property bool shown: false
       property bool notchMode: false
+      readonly property real notchBaseW: Math.min(Theme.minimalCenterWidth, Math.max(0, (hub.barWindow.width ?? 0) - Theme.minimalLeftWidth - Theme.minimalRightWidth))
+      readonly property real notchBaseH: Theme.minimalTabHeight
+      readonly property real notchExpandedW: Math.min(480, Math.max(340, (hub.barWindow.screen?.width ?? 0) - 64))
+      readonly property real notchExpandedH: Math.min(620, Math.max(120, (hub.barWindow.screen?.height ?? 0) - 80))
     screen: hub.barWindow.screen
     visible: shown
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: hub.open && !modal.notchMode ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     exclusiveZone: -1
     anchors { top: true; bottom: true; left: true; right: true }
-    margins { top: pal.barHeight }
+    margins { top: modal.notchMode ? 0 : pal.barHeight }
     color: "transparent"
 
     function hiddenX() {
@@ -976,23 +981,23 @@ Rectangle {
       fadeOut.stop()
       slideIn.stop()
       fadeIn.stop()
-      notchIn.stop()
-      notchInScale.stop()
-      notchOut.stop()
+      notchExpandW.stop()
+      notchExpandH.stop()
+      notchCollapseW.stop()
+      notchCollapseH.stop()
       modal.notchMode = hub.notchOpen
       shown = true
-      backdrop.opacity = 0
       if (modal.notchMode) {
-        panel.opacity = 0
-        panel.scale = 0.96
-        panel.slideX = 12
-        notchIn.restart()
-        notchInScale.restart()
-        fadeIn.restart()
+        panel.notchW = modal.notchBaseW
+        panel.notchH = modal.notchBaseH
+        backdrop.opacity = 1
+        notchExpandW.restart()
+        notchExpandH.restart()
       } else {
         panel.opacity = 1
         panel.scale = 1
         panel.slideX = hiddenX()
+        backdrop.opacity = 0
         slideIn.restart()
         fadeIn.restart()
       }
@@ -1003,11 +1008,11 @@ Rectangle {
       slideIn.stop()
       fadeIn.stop()
       slideOut.stop()
-      notchIn.stop()
-      notchInScale.stop()
+      notchExpandW.stop()
+      notchExpandH.stop()
       if (modal.notchMode) {
-        notchOut.restart()
-        fadeOut.restart()
+        notchCollapseW.restart()
+        notchCollapseH.restart()
       } else {
         slideOut.restart()
         fadeOut.restart()
@@ -1025,7 +1030,7 @@ Rectangle {
     Component.onCompleted: if (hub.open) modal.showAnimated()
 
     onVisibleChanged: {
-      if (visible) backdrop.forceActiveFocus()
+      if (visible && !modal.notchMode) backdrop.forceActiveFocus()
     }
 
     NumberAnimation {
@@ -1051,35 +1056,45 @@ Rectangle {
     }
 
     NumberAnimation {
-      id: notchIn
+      id: notchExpandW
       target: panel
-      property: "opacity"
-      from: 0
-      to: 1
-      duration: Theme.motionDuration("defaultEffects")
-      easing.type: Easing.BezierSpline
-      easing.bezierCurve: Theme.motionCurve("defaultEffects")
-    }
-
-    NumberAnimation {
-      id: notchInScale
-      target: panel
-      property: "scale"
-      from: 0.96
-      to: 1
+      property: "notchW"
+      from: modal.notchBaseW
+      to: modal.notchExpandedW
       duration: Theme.motionDuration("defaultSpatial")
       easing.type: Easing.BezierSpline
-      easing.bezierCurve: Theme.motionCurve("defaultSpatial")
+      easing.bezierCurve: Theme.motionCurve("emphasized")
     }
 
     NumberAnimation {
-      id: notchOut
+      id: notchExpandH
       target: panel
-      property: "opacity"
-      to: 0
-      duration: Theme.motionDuration("fastEffects")
+      property: "notchH"
+      from: modal.notchBaseH
+      to: modal.notchExpandedH
+      duration: Theme.motionDuration("defaultSpatial")
       easing.type: Easing.BezierSpline
-      easing.bezierCurve: Theme.motionCurve("fastEffects")
+      easing.bezierCurve: Theme.motionCurve("emphasized")
+    }
+
+    NumberAnimation {
+      id: notchCollapseW
+      target: panel
+      property: "notchW"
+      to: modal.notchBaseW
+      duration: Theme.motionDuration("fastSpatial")
+      easing.type: Easing.BezierSpline
+      easing.bezierCurve: Theme.motionCurve("standard")
+    }
+
+    NumberAnimation {
+      id: notchCollapseH
+      target: panel
+      property: "notchH"
+      to: modal.notchBaseH
+      duration: Theme.motionDuration("fastSpatial")
+      easing.type: Easing.BezierSpline
+      easing.bezierCurve: Theme.motionCurve("standard")
       onFinished: if (!hub.open) modal.shown = false
     }
 
@@ -1118,7 +1133,13 @@ Rectangle {
 
       MouseArea {
         anchors.fill: parent
+        hoverEnabled: modal.notchMode
         onClicked: hub.closeModal()
+        onPositionChanged: if (modal.notchMode) {
+          const p = mapToItem(panel, mouse.x, mouse.y)
+          hub.setNotchPanelHover(p.x >= 0 && p.y >= 0 && p.x <= panel.width && p.y <= panel.height)
+        }
+        onExited: if (modal.notchMode) hub.setNotchPanelHover(false)
       }
 
       // Sudut cekung kiri dan kanan bar digambar ulang di atas backdrop agar tidak ikut menggelap
@@ -1148,18 +1169,25 @@ Rectangle {
         }
       }
 
-      // Panel kiri (classic) / dropdown tengah di bawah notch (minimal)
+      // Panel kiri (classic) / notch yang expand dari topbar (minimal)
       Rectangle {
         id: panel
         property real slideX: 12
+        property real notchW: modal.notchBaseW
+        property real notchH: modal.notchBaseH
         x: modal.notchMode ? Math.round((parent.width - width) / 2) : slideX
-        y: modal.notchMode ? 6 : 10
-        width: modal.notchMode ? Math.min(460, parent.width - 64) : parent.width * 0.30
-        height: modal.notchMode ? Math.min(640, parent.height - 64) : parent.height - 22
+        y: modal.notchMode ? 0 : 10
+        width: modal.notchMode ? notchW : parent.width * 0.30
+        height: modal.notchMode ? notchH : parent.height - 22
         radius: 20
+        topLeftRadius: modal.notchMode ? 0 : 20
+        topRightRadius: modal.notchMode ? 0 : 20
+        bottomLeftRadius: modal.notchMode ? 22 : 20
+        bottomRightRadius: modal.notchMode ? 22 : 20
+        clip: modal.notchMode
         transformOrigin: Item.Top
         color: pal.bg
-        border.width: 1
+        border.width: modal.notchMode ? 0 : 1
         border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
 
         MouseArea { anchors.fill: parent }
