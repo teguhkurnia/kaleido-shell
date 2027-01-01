@@ -98,6 +98,9 @@ Rectangle {
   readonly property var notifPersistedFiltered: (Notifier.persistedOnly ?? []).filter(r => hub.notifMatches(r))
   property bool loading: false
   property bool modalLoaded: false
+  property bool notchOpen: false
+  property bool notchHovering: false
+  property bool notchPanelHovered: false
   property string queryText: ""
   property string notice: ""
   property string applyingId: ""
@@ -295,7 +298,59 @@ Rectangle {
     hub.sinkAudio.volume = Math.max(0, Math.min(1, x / width))
   }
 
+  Timer {
+    id: notchCloseTimer
+    interval: 280
+    repeat: false
+    onTriggered: {
+      if (hub.open && hub.notchOpen && !hub.notchHovering && !hub.notchPanelHovered)
+        hub.closeModal()
+    }
+  }
+
+  function openNotchModal() {
+    if (hub.open) {
+      if (hub.notchOpen) {
+        hub.notchHovering = true
+        notchCloseTimer.stop()
+      }
+      return
+    }
+    hub.notchOpen = true
+    hub.notchHovering = true
+    hub.notchPanelHovered = false
+    notchCloseTimer.stop()
+    hub.open = true
+    hub.tab = "utama"
+    hub.notice = ""
+    hub.wallpaperMenu = ""
+    hub.showMoreMenu = false
+  }
+
+  function setNotchHover(hovered) {
+    if (!hub.open || !hub.notchOpen) return
+    hub.notchHovering = !!hovered
+    if (hub.notchHovering || hub.notchPanelHovered) notchCloseTimer.stop()
+    else notchCloseTimer.restart()
+  }
+
+  function scheduleNotchClose() {
+    if (!hub.open || !hub.notchOpen) return
+    if (hub.notchHovering || hub.notchPanelHovered) notchCloseTimer.stop()
+    else notchCloseTimer.restart()
+  }
+
+  function setNotchPanelHover(hovered) {
+    hub.notchPanelHovered = !!hovered
+    if (hub.notchPanelHovered) notchCloseTimer.stop()
+    else scheduleNotchClose()
+  }
+
   function openModal() {
+    hub.notchOpen = false
+    hub.notchHovering = false
+    hub.notchPanelHovered = false
+    notchCloseTimer.stop()
     hub.open = true
     hub.tab = "utama"
     hub.notice = ""
@@ -304,6 +359,10 @@ Rectangle {
   }
 
   function openTab(value) {
+    hub.notchOpen = false
+    hub.notchHovering = false
+    hub.notchPanelHovered = false
+    notchCloseTimer.stop()
     hub.open = true
     hub.tab = "utama"
     hub.notice = ""
@@ -326,6 +385,10 @@ Rectangle {
   }
 
   function closeModal() {
+    notchCloseTimer.stop()
+    hub.notchHovering = false
+    hub.notchPanelHovered = false
+    hub.notchOpen = false
     hub.open = false
   }
 
@@ -894,10 +957,11 @@ Rectangle {
     sourceComponent: PanelWindow {
       id: modal
       property bool shown: false
+      property bool notchMode: false
     screen: hub.barWindow.screen
     visible: shown
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: hub.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: hub.open && !modal.notchMode ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     exclusiveZone: -1
     anchors { top: true; bottom: true; left: true; right: true }
     margins { top: pal.barHeight }
@@ -912,19 +976,42 @@ Rectangle {
       fadeOut.stop()
       slideIn.stop()
       fadeIn.stop()
+      notchIn.stop()
+      notchInScale.stop()
+      notchOut.stop()
+      modal.notchMode = hub.notchOpen
       shown = true
-      panel.x = hiddenX()
       backdrop.opacity = 0
-      slideIn.restart()
-      fadeIn.restart()
+      if (modal.notchMode) {
+        panel.opacity = 0
+        panel.scale = 0.96
+        panel.slideX = 12
+        notchIn.restart()
+        notchInScale.restart()
+        fadeIn.restart()
+      } else {
+        panel.opacity = 1
+        panel.scale = 1
+        panel.slideX = hiddenX()
+        slideIn.restart()
+        fadeIn.restart()
+      }
     }
 
     function hideAnimated() {
       if (!shown) return
       slideIn.stop()
       fadeIn.stop()
-      slideOut.restart()
-      fadeOut.restart()
+      slideOut.stop()
+      notchIn.stop()
+      notchInScale.stop()
+      if (modal.notchMode) {
+        notchOut.restart()
+        fadeOut.restart()
+      } else {
+        slideOut.restart()
+        fadeOut.restart()
+      }
     }
 
     Connections {
@@ -944,7 +1031,7 @@ Rectangle {
     NumberAnimation {
       id: slideIn
       target: panel
-      property: "x"
+      property: "slideX"
       from: modal.hiddenX()
       to: 12
       duration: Theme.motionDuration("normal")
@@ -955,11 +1042,44 @@ Rectangle {
     NumberAnimation {
       id: slideOut
       target: panel
-      property: "x"
+      property: "slideX"
       to: modal.hiddenX()
       duration: Theme.motionDuration("small")
       easing.type: Easing.BezierSpline
       easing.bezierCurve: Theme.motionCurve("standard")
+      onFinished: if (!hub.open) modal.shown = false
+    }
+
+    NumberAnimation {
+      id: notchIn
+      target: panel
+      property: "opacity"
+      from: 0
+      to: 1
+      duration: Theme.motionDuration("defaultEffects")
+      easing.type: Easing.BezierSpline
+      easing.bezierCurve: Theme.motionCurve("defaultEffects")
+    }
+
+    NumberAnimation {
+      id: notchInScale
+      target: panel
+      property: "scale"
+      from: 0.96
+      to: 1
+      duration: Theme.motionDuration("defaultSpatial")
+      easing.type: Easing.BezierSpline
+      easing.bezierCurve: Theme.motionCurve("defaultSpatial")
+    }
+
+    NumberAnimation {
+      id: notchOut
+      target: panel
+      property: "opacity"
+      to: 0
+      duration: Theme.motionDuration("fastEffects")
+      easing.type: Easing.BezierSpline
+      easing.bezierCurve: Theme.motionCurve("fastEffects")
       onFinished: if (!hub.open) modal.shown = false
     }
 
@@ -988,7 +1108,7 @@ Rectangle {
       property var pal: hub.pal
       anchors.fill: parent
       opacity: 0
-      color: Qt.rgba(0, 0, 0, 0.45)
+      color: modal.notchMode ? "transparent" : Qt.rgba(0, 0, 0, 0.45)
       focus: true
       Keys.onEscapePressed: hub.closeModal()
       Keys.onLeftPressed: hub.cycleTab(-1)
@@ -1003,7 +1123,7 @@ Rectangle {
 
       // Sudut cekung kiri dan kanan bar digambar ulang di atas backdrop agar tidak ikut menggelap
       Repeater {
-        model: 2
+        model: modal.notchMode ? 0 : 2
 
         Canvas {
           required property int index
@@ -1028,21 +1148,25 @@ Rectangle {
         }
       }
 
-      // Panel kiri
+      // Panel kiri (classic) / dropdown tengah di bawah notch (minimal)
       Rectangle {
         id: panel
-        anchors {
-          top: parent.top; bottom: parent.bottom
-          topMargin: 10; bottomMargin: 12
-        }
-        x: 12
-        width: parent.width * 0.30
+        property real slideX: 12
+        x: modal.notchMode ? Math.round((parent.width - width) / 2) : slideX
+        y: modal.notchMode ? 6 : 10
+        width: modal.notchMode ? Math.min(460, parent.width - 64) : parent.width * 0.30
+        height: modal.notchMode ? Math.min(640, parent.height - 64) : parent.height - 22
         radius: 20
+        transformOrigin: Item.Top
         color: pal.bg
         border.width: 1
         border.color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08)
 
         MouseArea { anchors.fill: parent }
+
+        HoverHandler {
+          onHoveredChanged: if (modal.notchMode) hub.setNotchPanelHover(hovered)
+        }
 
         // Tab segmented: hanya Utama yang tersisa
         Row {

@@ -23,6 +23,16 @@ PanelWindow {
     controlCenter.openTab(tab ?? "utama")
   }
 
+  function openNotchControlCenter() {
+    if (!bar.minimal) return
+    controlCenter.openNotchModal()
+  }
+
+  function setNotchHover(hovered) {
+    if (!bar.minimal) return
+    controlCenter.setNotchHover(hovered)
+  }
+
   function openSettingsWindow(page) {
     bar.settingsPage = page || "appearance"
     if (!bar.settingsOpen) {

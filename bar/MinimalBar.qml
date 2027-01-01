@@ -64,6 +64,24 @@ Item {
     width: root.centerW
     height: root.tabH
 
+    HoverHandler {
+      id: notchHover
+      onHoveredChanged: {
+        if (hovered) notchOpenTimer.restart()
+        else {
+          notchOpenTimer.stop()
+          root.barWindow.setNotchHover(false)
+        }
+      }
+    }
+
+    Timer {
+      id: notchOpenTimer
+      interval: 110
+      repeat: false
+      onTriggered: root.barWindow.openNotchControlCenter()
+    }
+
     Row {
       anchors.centerIn: parent
       spacing: 7
