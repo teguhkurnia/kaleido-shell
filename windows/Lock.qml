@@ -513,6 +513,27 @@ QtObject {
               }
             }
 
+            Row {
+              anchors.horizontalCenter: parent.horizontalCenter
+              visible: KeyboardState.capsLock
+              spacing: 5
+
+              Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "keyboard_capslock"
+                font.family: "Material Symbols Rounded"
+                font.pixelSize: 14
+                color: Theme.accent
+              }
+              Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Caps Lock ON"
+                color: Theme.accent
+                font.pixelSize: 10
+                font.weight: Font.DemiBold
+              }
+            }
+
             Text {
               anchors.horizontalCenter: parent.horizontalCenter
               text: lock.notice !== ""
