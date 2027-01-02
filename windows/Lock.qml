@@ -5,6 +5,7 @@ import Quickshell.Services.Pam
 import Quickshell.Services.UPower
 import Quickshell.Wayland
 import QtQuick
+import QtQuick.Effects
 import "../services"
 
 QtObject {
@@ -15,6 +16,13 @@ QtObject {
   property string notice: ""
   property bool checking: false
   property int failSignal: 0
+  property bool coolingDown: false
+  property int cooldownRemaining: 0
+  property int failCount: 0
+  property string cooldownMessage: ""
+  property bool fingerprintAvailable: false
+  property bool fingerprintScanning: false
+  property string fingerprintNotice: ""
 
   readonly property string userName: Quickshell.env("USER") ?? ""
   readonly property var player: {
@@ -95,13 +103,103 @@ QtObject {
     }
   }
 
+  // Cooldown setelah percobaan sandi gagal (meningkat 2s..10s)
+  property Timer cooldownTimer: Timer {
+    id: cooldownTick
+    interval: 1000
+    repeat: true
+    onTriggered: {
+      if (!lock.active || !lock.coolingDown) {
+        lock.cooldownTimer.stop()
+        lock.coolingDown = false
+        lock.cooldownRemaining = 0
+        return
+      }
+      lock.cooldownRemaining = Math.max(0, lock.cooldownRemaining - 1)
+      if (lock.cooldownRemaining > 0) {
+        lock.notice = lock.cooldownMessage + " — retry in " + lock.cooldownRemaining + "s"
+      } else {
+        lock.coolingDown = false
+        lock.notice = ""
+        lock.cooldownMessage = ""
+        lock.cooldownTimer.stop()
+        lock.failSignal += 1
+        lock.startPam()
+      }
+    }
+  }
+
+  // Deteksi opsional fingerprint (fprintd + sidik jari terdaftar)
+  property Process fingerprintProbe: Process {
+    id: fpProbe
+    command: [
+      "sh", "-c",
+      'if command -v fprintd-verify >/dev/null 2>&1 && command -v fprintd-list >/dev/null 2>&1 && fprintd-list "$1" 2>/dev/null | grep -qi finger; then echo yes; else echo no; fi',
+      "sh", lock.userName
+    ]
+    stdout: StdioCollector {
+      id: fpProbeOut
+      waitForEnd: true
+    }
+    onExited: function(exitCode) {
+      lock.fingerprintAvailable = exitCode === 0 && String(fpProbeOut.text || "").trim() === "yes"
+      if (lock.active && lock.fingerprintAvailable)
+        lock.startFingerprint()
+    }
+  }
+
+  property Process fingerprintProcess: Process {
+    id: fpProc
+    command: ["fprintd-verify", lock.userName]
+    stdout: StdioCollector { id: fpOut; waitForEnd: true }
+    stderr: StdioCollector { id: fpErr; waitForEnd: true }
+    onExited: function(exitCode) { lock.handleFingerprint(exitCode) }
+  }
+
+  property Timer fingerprintRetry: Timer {
+    interval: 1800
+    repeat: false
+    onTriggered: if (lock.active) lock.startFingerprint()
+  }
+
+  function startFingerprint() {
+    if (!lock.active || !lock.fingerprintAvailable || lock.fingerprintScanning || lock.checking)
+      return
+    lock.fingerprintScanning = true
+    lock.fingerprintNotice = ""
+    if (!fpProc.running) fpProc.running = true
+  }
+
+  function handleFingerprint(exitCode) {
+    lock.fingerprintScanning = false
+    if (!lock.active) return
+    if (exitCode === 0) {
+      lock.finish()
+      return
+    }
+    if (lock.fingerprintAvailable) {
+      lock.fingerprintNotice = "Fingerprint not recognized — use password"
+      fingerprintRetry.restart()
+    }
+  }
+
   function begin() {
     if (lock.active) return
     lock.notice = ""
     lock.checking = false
     lock.failSignal = 0
+    lock.failCount = 0
+    lock.coolingDown = false
+    lock.cooldownRemaining = 0
+    lock.cooldownMessage = ""
+    lock.fingerprintScanning = false
+    lock.fingerprintNotice = ""
+    cooldownTimer.stop()
+    fingerprintRetry.stop()
     lock.active = true
     lock.startPam()
+    if (lock.fingerprintAvailable) lock.startFingerprint()
+    else if (!fpProbe.running) fpProbe.running = true
     if (lock.player) lock.player.positionChanged()
     if (!wallProc.running) wallProc.running = true
   }
@@ -109,9 +207,18 @@ QtObject {
   function finish() {
     if (!lock.active) return
     pam.abort()
+    cooldownTimer.stop()
+    fingerprintRetry.stop()
+    if (fpProc.running) fpProc.running = false
     lock.active = false
     lock.notice = ""
     lock.checking = false
+    lock.coolingDown = false
+    lock.cooldownRemaining = 0
+    lock.failCount = 0
+    lock.cooldownMessage = ""
+    lock.fingerprintScanning = false
+    lock.fingerprintNotice = ""
   }
 
   function startPam() {
@@ -121,7 +228,7 @@ QtObject {
 
   // Kembalikan true jika respons terkirim ke PAM
   function submit(password) {
-    if (lock.checking || !pam.responseRequired) return false
+    if (lock.checking || lock.coolingDown || !pam.responseRequired) return false
     lock.checking = true
     lock.notice = ""
     pam.respond(password)
@@ -135,11 +242,19 @@ QtObject {
     }
     lock.checking = false
     lock.failSignal += 1
-    if (result === PamResult.MaxTries) lock.notice = "Too many attempts"
-    else if (result === PamResult.Error) lock.notice = "Failed to process authentication"
-    else lock.notice = "Wrong password"
-    lock.startPam()
+    lock.failCount += 1
+    let base = "Wrong password"
+    if (result === PamResult.MaxTries) base = "Too many attempts"
+    else if (result === PamResult.Error) base = "Failed to process authentication"
+    const secs = Math.min(10, Math.max(2, lock.failCount * 2))
+    lock.cooldownMessage = base
+    lock.cooldownRemaining = secs
+    lock.coolingDown = true
+    lock.notice = base + " — retry in " + secs + "s"
+    cooldownTimer.restart()
   }
+
+  Component.onCompleted: if (!fpProbe.running) fpProbe.running = true
 
   // Satu surface lock dibuat per layar saat active = true
   property WlSessionLock sessionLock: WlSessionLock {
@@ -154,17 +269,31 @@ QtObject {
         anchors.fill: parent
         color: Theme.bg
 
-        // Latar wallpaper + lapisan gelap
+        // Latar wallpaper blur + lapisan gelap
         Image {
+          id: lockBg
           anchors.fill: parent
           source: lock.wallpaper !== "" ? "file://" + lock.wallpaper : ""
           fillMode: Image.PreserveAspectCrop
           asynchronous: true
           visible: status === Image.Ready
+          layer.enabled: true
+          layer.smooth: true
+        }
+        MultiEffect {
+          anchors.fill: parent
+          visible: lockBg.status === Image.Ready
+          source: lockBg
+          blurEnabled: true
+          blur: 0.85
+          blurMax: 32
+          saturation: -0.12
+          brightness: -0.08
+          autoPaddingEnabled: false
         }
         Rectangle {
           anchors.fill: parent
-          color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.72)
+          color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.58)
         }
 
         // Status baterai & ringkasan notifikasi
@@ -417,7 +546,7 @@ QtObject {
         Rectangle {
           anchors.centerIn: parent
           width: Math.min(420, parent.width - 80)
-          height: 158
+          height: 184
           radius: 20
           color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.86)
           border.width: 1
@@ -475,6 +604,7 @@ QtObject {
                 font.pixelSize: 14
                 echoMode: TextInput.Password
                 passwordCharacter: "●"
+                readOnly: lock.coolingDown || lock.checking
                 selectionColor: Theme.accent
                 selectedTextColor: Theme.bg
                 clip: true
@@ -531,6 +661,28 @@ QtObject {
                 color: Theme.accent
                 font.pixelSize: 10
                 font.weight: Font.DemiBold
+              }
+            }
+
+            Row {
+              anchors.horizontalCenter: parent.horizontalCenter
+              visible: lock.fingerprintAvailable
+              spacing: 5
+
+              Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "fingerprint"
+                font.family: "Material Symbols Rounded"
+                font.pixelSize: 15
+                color: Theme.accent
+              }
+              Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: lock.fingerprintNotice !== ""
+                  ? lock.fingerprintNotice
+                  : (lock.fingerprintScanning ? "Scanning fingerprint..." : "Touch fingerprint sensor")
+                color: lock.fingerprintNotice !== "" ? Theme.accent : Theme.dim
+                font.pixelSize: 10
               }
             }
 

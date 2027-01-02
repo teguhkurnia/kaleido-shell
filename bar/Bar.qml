@@ -14,6 +14,7 @@ PanelWindow {
   property string settingsPage: "appearance"
   property bool launcherOpen: false
   property string launcherMode: "apps"
+  property bool keybindingsOpen: false
   readonly property bool portrait: screen.height > screen.width
   readonly property bool secondary: screen !== Quickshell.screens[0]
   readonly property bool minimal: Settings.layoutMode === "minimal"
@@ -85,6 +86,10 @@ PanelWindow {
     else bar.openLauncher(m)
   }
 
+  function toggleKeybindings() {
+    bar.keybindingsOpen = !bar.keybindingsOpen
+  }
+
   Connections {
     target: Ipc
     function onSettingsToggleRequested() {
@@ -106,6 +111,10 @@ PanelWindow {
     function onWindowsToggleRequested() {
       if (!bar.isFocusedScreen()) return
       bar.toggleLauncher("windows")
+    }
+    function onKeybindingsToggleRequested() {
+      if (!bar.isFocusedScreen()) return
+      bar.toggleKeybindings()
     }
   }
 
@@ -243,6 +252,17 @@ PanelWindow {
       onDismissRequested: bar.settingsOpen = false
     }
     onLoaded: if (item) item.showPage(bar.settingsPage)
+  }
+
+  Loader {
+    id: keybindingsLoader
+    active: bar.keybindingsOpen
+    sourceComponent: KeybindingsOverlay {
+      barWindow: bar
+      pal: bar.pal
+      open: true
+      onDismissRequested: bar.keybindingsOpen = false
+    }
   }
 
   Loader {

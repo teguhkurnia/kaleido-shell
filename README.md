@@ -28,7 +28,8 @@ Konfigurasi [Quickshell](https://quickshell.org) pribadi untuk Arch Linux + Hypr
 - **Notifikasi** — server notifikasi Quickshell (`org.freedesktop.Notifications`) menggantikan swaync/dunst: popup kanan atas, riwayat persisten (`~/.local/state/quickshell/notifier-state.json`), DND + jadwal otomatis, mute per aplikasi, tombol aksi, timeout critical/normal/low; notifikasi yang di-emit ulang saat reload tidak terduplikasi di riwayat.
 - **Launcher & picker** — aplikasi (`DesktopEntries`) dengan riwayat aplikasi sering dipakai, pencarian file (`/nama` atau `file:nama`, dibatasi `$HOME` maxdepth 4), fallback pencarian web (`xdg-open`), clipboard (`cliphist`, ikon gambar untuk item gambar, `Del` menghapus item), emoji (data gemoji/oh-my-zsh), kalkulator/konversi (`=` atau ekspresi matematika via `qalc`), dan window switcher (`SUPER + Tab`) dalam satu overlay pencarian dengan keyboard.
 - **Pusat daya** — modal konfirmasi untuk Kunci, Logout, Tidur, Restart, Matikan.
-- **Kunci layar** — `WlSessionLock` (ext-session-lock-v1) + PAM (`/etc/pam.d/login`), wallpaper + jam + input sandi dengan spinner, indikator baterai & ringkasan jumlah notifikasi, serta kartu media MPRIS (artwork, judul/artis/album, progress + seek, sebelumnya/putar-jeda/berikutnya), menggantikan hyprlock.
+- **Kunci layar** — `WlSessionLock` (ext-session-lock-v1) + PAM (`/etc/pam.d/login`), wallpaper blur (`MultiEffect`) + jam + input sandi dengan spinner, indikator **Caps Lock ON**, cooldown bertingkat 2–10 detik setelah sandi salah, indikator fingerprint opsional (hanya bila `fprintd` + sidik jari terdaftar), indikator baterai & ringkasan jumlah notifikasi, serta kartu media MPRIS (artwork, judul/artis/album, progress + seek, sebelumnya/putar-jeda/berikutnya), menggantikan hyprlock.
+- **Keybindings cheat sheet** — overlay `KeybindingsOverlay.qml` (IPC `qs ipc call ui keybindings`, keybind `SUPER + /`) membaca `hyprctl binds -j`, menampilkan daftar shortcut + deskripsi + submap dengan pencarian; `Esc`/klik luar menutup.
 - **Login boot (opsional, greetd)** — `greeter/Greeter.qml` adalah greeter Quickshell berbasis `Quickshell.Services.Greetd` (dijalankan greetd di dalam `cage`, bukan SDDM); pemasangan lewat wizard `~/.local/bin/setup-kaleido-greetd.sh` (butuh sudo).
 - **Volume OSD** dan **Desktop clock** di sudut kanan atas.
 - **Cek kompatibilitas Qt** — wrapper startup `~/.local/bin/kaleido-quickshell.sh` menjalankan `qs --private-check-compat` hanya saat versi Qt berubah, menulis `~/.local/state/quickshell/qs-compat-check.log`, dan memberi notifikasi peringatan bila Quickshell perlu di-rebuild.
@@ -46,6 +47,7 @@ Konfigurasi [Quickshell](https://quickshell.org) pribadi untuk Arch Linux + Hypr
 | `SUPER + N` | Buka/tutup Pusat Kontrol tab notifikasi (`qs ipc call notif togglePanel`) |
 | `SUPER + S` | Screenshot region dengan QuickShell-Shot (`quickshell-shot/quickshell-shot-open.sh region`) |
 | `SUPER + Print` | Screenshot layar penuh dengan QuickShell-Shot (`quickshell-shot/quickshell-shot-open.sh screen`) |
+| `SUPER + /` | Buka overlay Keybindings cheat sheet (`qs ipc call ui keybindings`) |
 | `qs ipc call ui settings` | Buka/tutup jendela Settings tengah |
 
 Klik tombol `auto_awesome` di kiri topbar juga membuka Pusat Kontrol. Saat QuickShell-Shot terpasang, tile `shot` pada tab `Utama` membuka screenshot area.
@@ -72,7 +74,7 @@ qs ipc call notif clear
 - **Runtime**: Quickshell 0.3.2+, Qt 6 QML, Hyprland pada Wayland, `lua` config Hyprland (`hl.dsp.focus` dipakai untuk pill workspace).
 - **Lokasi cuaca (di luar repo)**: buat `~/.config/kaleido-weather.json` berisi `{"name":"<nama lokasi>","query":"<lat>,<lon>"}`; jika tidak ada, `wttr.in` memakai deteksi otomatis. Koordinat tidak disimpan di repo.
 - **Alat eksternal wajib**: `awww` (+ `awww-daemon`), `matugen`, `curl`, `cliphist` + `wl-copy`/`wl-paste`, `brightnessctl`, `kitty`, `btop`, `pavucontrol`, `notify-send` (libnotify), `jq`, ImageMagick (`identify` untuk dimensi wallpaper lokal), `lua`? (tidak; config), `wl-copy`.
-- **Opsional sesuai fitur/perangkat**: `qalc` (kalkulator), `sensors` (suhu), `powerprofilesctl` (profil daya), `hyprpicker` (ambil warna), `hyprsunset` (night light), `wf-recorder` (+ `slurp` untuk area, `fuser` untuk deteksi kamera), `polkit` agent, **QuickShell-Shot** (repo asli/upstream: [`un11on/QuickShell-Shot`](https://github.com/un11on/QuickShell-Shot); salinan terintegrasi dan dipatch di `quickshell-shot/`: `shell.qml`, `shot/`, `bin/qsua-shot`, helper `quickshell-shot-open.sh`; tombol kamera hanya tampil bila terpasang). Wi-Fi/Bluetooth/baterai otomatis disembunyikan bila tidak ada perangkat/adapter.
+- **Opsional sesuai fitur/perangkat**: `qalc` (kalkulator), `sensors` (suhu), `powerprofilesctl` (profil daya), `hyprpicker` (ambil warna), `hyprsunset` (night light), `wf-recorder` (+ `slurp` untuk area, `fuser` untuk deteksi kamera), `tesseract` + `tesseract-data-eng` (OCR QuickShell-Shot; tanpa ini OCR menampilkan toast unavailable), `fprintd` (fingerprint lockscreen; tanpa ini indikator fingerprint disembunyikan), `polkit` agent, **QuickShell-Shot** (repo asli/upstream: [`un11on/QuickShell-Shot`](https://github.com/un11on/QuickShell-Shot); salinan terintegrasi dan dipatch di `quickshell-shot/`: `shell.qml`, `shot/`, `bin/qsua-shot`, helper `quickshell-shot-open.sh`; tombol kamera hanya tampil bila terpasang). Wi-Fi/Bluetooth/baterai otomatis disembunyikan bila tidak ada perangkat/adapter.
 - **Font**: `Material Symbols Rounded` dan font emoji (Noto Color Emoji).
 - **Greeter boot (opsional)**: `greetd` + `cage`; sesi Hyprland dijalankan via `uwsm start -e -D Hyprland hyprland.desktop`.
 - **Lainnya**: layanan PAM `/etc/pam.d/login`; data emoji dari `/usr/share/oh-my-zsh/plugins/emoji/gemoji_db.json` (fallback CSV rofimoji).
@@ -169,7 +171,7 @@ Nama file di tabel mengikuti folder pada struktur di atas (mis. `Theme.qml` → 
 | `Theme.qml` | Singleton: palet global + palet per monitor (`monitorPalettes`), dimensi, `luaConfig`, jadwal tema, sinkronisasi awww + matugen |
 | `ScreenPalette.qml` | Objek palet per layar (`bg`/`card`/`accent`/`fg`/`dim`, animasi warna) dari `Theme.monitorPalettes[screenName]` dengan fallback `Theme` |
 | `Notifier.qml` | Singleton: `NotificationServer`, riwayat live + persisten, popup, DND + DND terjadwal, mute per aplikasi, IPC `notif` |
-| `Ipc.qml` | Singleton: target IPC `ui` (`launcher`, `clipboard`, `emoji`, `windows`, `power`, `lock`) |
+| `Ipc.qml` | Singleton: target IPC `ui` (`launcher`, `clipboard`, `emoji`, `windows`, `power`, `lock`, `settings`, `keybindings`) |
 | `Osd.qml`, `BrightnessOsd.qml`, `VolumeOsd.qml` | State OSD global, OSD kecerahan dan volume per layar |
 | `Bar.qml` | Topbar: layout, sudut cekung, tombol pusat kontrol, judul, workspace, jam, status, `IdleInhibitor` |
 | `StatusArea.qml` | Pill status, polling `/proc` & brightness, volume/mic, LAN, baterai; memuat `Tray`, `MediaPill`, `PowerButton`, indikator privasi/rekam/idle |
@@ -192,9 +194,10 @@ Nama file di tabel mengikuti folder pada struktur di atas (mis. `Theme.qml` → 
 | `MediaPill.qml` | Pill media + popup artwork & kontrol MPRIS |
 | `SavedNotificationCard.qml`, `NotificationPopups.qml`, `NotificationCard.qml` | Riwayat notifikasi tersimpan, popup notifikasi dan kartunya |
 | `PowerButton.qml` | Modal pusat daya |
-| `Lock.qml` | Kunci layar (ext-session-lock + PAM) |
+| `Lock.qml` | Kunci layar (ext-session-lock + PAM), wallpaper blur, Caps Lock indicator, cooldown percobaan, fingerprint opsional |
+| `KeybindingsOverlay.qml` | Overlay cheat-sheet keybinding Hyprland dari `hyprctl binds -j` dengan pencarian |
 | `greeter/Greeter.qml` | Greeter login boot greetd (`FloatingWindow` + `Quickshell.Services.Greetd`); dijalankan di dalam cage, tidak di-instantiate oleh `shell.qml` |
-| `quickshell-shot/shell.qml`, `quickshell-shot/shot/*` | QuickShell-Shot standalone (region/window/screen/picker/QR, anotasi, pin, toast); service sendiri via `qs -p .../quickshell-shot/shell.qml`, tidak dimuat oleh `shell.qml` default |
+| `quickshell-shot/shell.qml`, `quickshell-shot/shot/*` | QuickShell-Shot standalone (region/window/screen/picker/QR, anotasi, pin, toast, OCR via tombol `OCR`/`Ctrl+T` → crop `magick` → `tesseract` → `wl-copy`; butuh `tesseract` + `tesseract-data-eng`); service sendiri via `qs -p .../quickshell-shot/shell.qml`, tidak dimuat oleh `shell.qml` default |
 | `quickshell-shot/bin/qsua-shot` | Binary Rust QuickShell-Shot v1.0.0 (patch `copy_temp`; copy via `wl-copy`, `Ctrl+C` di `ShotOverlay.qml`) |
 | `quickshell-shot/quickshell-shot-open.sh` | Launcher `shot open <mode>`; menghidupkan service QuickShell-Shot bila belum berjalan |
 | `install.sh` | Installer: salin config ke `~/.config/quickshell`, backup config lama, pasang helper ke `~/.local/bin`, link QuickShell-Shot; `--install-deps` memasang paket wajib Arch |

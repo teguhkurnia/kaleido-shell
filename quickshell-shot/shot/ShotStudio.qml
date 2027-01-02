@@ -64,6 +64,14 @@ Item {
         onQrCopied: function(payload) {
             toastWin.showMessage("󰐲", studio.i18n.t("shot.qr_copied"), String(payload || ""))
         }
+        onOcrFinished: function(ok, text, error) {
+            if (ok) {
+                const preview = text.length > 90 ? text.slice(0, 90) + "…" : text
+                toastWin.showMessage("󰈭", studio.i18n.t("shot.toast_ocr_copied"), preview)
+            } else {
+                toastWin.showMessage("󰅚", studio.i18n.t("shot.toast_ocr_error"), String(error || ""))
+            }
+        }
     }
 
     ShotPinOverlay {

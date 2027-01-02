@@ -20,6 +20,7 @@ PanelWindow {
     signal exported(var info)
     signal colorPicked(string hex, string formatted)
     signal qrCopied(string payload)
+    signal ocrFinished(bool ok, string text, string error)
 
     property bool shown: false
     property bool closing: false
@@ -74,6 +75,15 @@ PanelWindow {
     property var qrMatches: []
     property bool qrSearched: false
     property bool exporting: false
+    property bool ocrBusy: false
+    property string ocrTempPath: ""
+
+    readonly property string _ocrScript: 'in="$1"; out="$2"; geo="$3"; '
+        + 'if ! command -v tesseract >/dev/null 2>&1; then echo OCR_UNAVAILABLE >&2; exit 127; fi; '
+        + 'if command -v magick >/dev/null 2>&1; then magick "$in" -crop "$geo" +repage "$out" >/dev/null 2>&1 || exit 3; '
+        + 'elif command -v convert >/dev/null 2>&1; then convert "$in" -crop "$geo" +repage "$out" >/dev/null 2>&1 || exit 3; '
+        + 'else echo CROP_UNAVAILABLE >&2; exit 127; fi; '
+        + 'exec tesseract "$out" stdout 2>/dev/null'
 
     readonly property var paletteColors: [
         String(shotWin.theme.accent),
@@ -359,6 +369,71 @@ PanelWindow {
         }
     }
 
+    function performOcr() {
+        if (!shotWin.sessionReady || shotWin.ocrBusy)
+            return
+        shotWin._commitTextEdit()
+        const freeze = String(shotWin.freezePath || "")
+        if (freeze === "") {
+            shotWin.close()
+            shotWin.ocrFinished(false, "", shotWin.i18n.t("shot.toast_ocr_error"))
+            return
+        }
+        const useSel = shotWin.hasSelection && shotWin.selW > 8 && shotWin.selH > 8
+        const mw = Math.max(1, Number(shotWin.width || shotWin.monitorInfo.logicalW || 1600))
+        const mh = Math.max(1, Number(shotWin.height || shotWin.monitorInfo.logicalH || 1000))
+        const scale = Number(shotWin.monitorInfo.scale || 1.0)
+        const physW = Math.max(1, Number(shotWin.monitorInfo.physW || Math.round(mw * scale)))
+        const physH = Math.max(1, Number(shotWin.monitorInfo.physH || Math.round(mh * scale)))
+        const rx = useSel ? shotWin.selX : 0
+        const ry = useSel ? shotWin.selY : 0
+        const rw = useSel ? shotWin.selW : mw
+        const rh = useSel ? shotWin.selH : mh
+        const px = Math.max(0, Math.min(physW - 1, Math.round(rx / mw * physW)))
+        const py = Math.max(0, Math.min(physH - 1, Math.round(ry / mh * physH)))
+        const pw = Math.max(1, Math.min(physW - px, Math.round(rw / mw * physW)))
+        const ph = Math.max(1, Math.min(physH - py, Math.round(rh / mh * physH)))
+        const geo = pw + "x" + ph + "+" + px + "+" + py
+        const runtimeDir = String(Quickshell.env("XDG_RUNTIME_DIR") || "/tmp")
+        const tmpPath = runtimeDir + "/qsua-ocr-" + Date.now() + ".png"
+        shotWin.ocrTempPath = tmpPath
+        shotWin.ocrBusy = true
+        ocrProc.exec(["sh", "-c", shotWin._ocrScript, "qsua-ocr", freeze, tmpPath, geo])
+    }
+
+    Process {
+        id: ocrProc
+        stdout: StdioCollector {
+            id: ocrOut
+            waitForEnd: true
+        }
+        stderr: StdioCollector {
+            id: ocrErr
+            waitForEnd: true
+        }
+        onExited: function(exitCode) {
+            const tmp = String(shotWin.ocrTempPath || "")
+            if (tmp !== "")
+                Quickshell.execDetached(["rm", "-f", "--", tmp])
+            const text = String(ocrOut.text || "").trim()
+            const err = String(ocrErr.text || "").trim()
+            shotWin.ocrBusy = false
+            shotWin.ocrTempPath = ""
+            shotWin.close()
+            if (exitCode === 0 && text !== "") {
+                shotWin.backend.copyText(text)
+                shotWin.ocrFinished(true, text, "")
+            } else {
+                let msg = shotWin.i18n.t("shot.toast_ocr_error")
+                if (err.indexOf("OCR_UNAVAILABLE") !== -1 || err.indexOf("CROP_UNAVAILABLE") !== -1)
+                    msg = shotWin.i18n.t("shot.toast_ocr_unavailable")
+                else if (exitCode === 0)
+                    msg = shotWin.i18n.t("shot.toast_ocr_empty")
+                shotWin.ocrFinished(false, "", msg)
+            }
+        }
+    }
+
     Timer {
         id: quitTimer
         interval: 250
@@ -535,6 +610,12 @@ PanelWindow {
             if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) {
                 if (shotWin.hasSelection || shotWin.mode === "screen")
                     shotWin.performExport("save")
+                event.accepted = true
+                return
+            }
+            if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_T) {
+                if (shotWin.hasSelection || shotWin.mode === "screen")
+                    shotWin.performOcr()
                 event.accepted = true
                 return
             }
@@ -1463,6 +1544,28 @@ PanelWindow {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: shotWin.performExport("pin")
+                    }
+                }
+
+                Rectangle {
+                    height: 28; width: ocrActTxt.implicitWidth + 14; radius: 8
+                    opacity: shotWin.ocrBusy ? 0.6 : 1.0
+                    color: ocrActMa.containsMouse ? Qt.rgba(shotWin.theme.text.r, shotWin.theme.text.g, shotWin.theme.text.b, 0.12) : "transparent"
+                    border.width: 1; border.color: shotWin.theme.softBorder
+                    Text {
+                        id: ocrActTxt
+                        anchors.centerIn: parent
+                        text: shotWin.ocrBusy ? "..." : shotWin.i18n.t("shot.action_ocr")
+                        color: shotWin.theme.text
+                        font.family: shotWin.theme.fontUi
+                        font.pixelSize: 11
+                    }
+                    MouseArea {
+                        id: ocrActMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: shotWin.performOcr()
                     }
                 }
 
