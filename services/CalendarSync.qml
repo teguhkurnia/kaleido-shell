@@ -32,6 +32,8 @@ Singleton {
   property string pendingCache: ""
   property var cacheEvents: []
   property double cacheUpdatedAt: 0
+  property string pendingConfig: ""
+  property bool resyncPending: false
 
   readonly property string statusText: {
     if (!cal.configLoaded) return "Loading calendars..."
@@ -92,6 +94,21 @@ Singleton {
           }
         }
       } catch (e) {}
+    }
+  }
+
+  Process {
+    id: configWriteProc
+    onExited: function() {
+      if (cal.pendingConfig !== "") {
+        const payload = cal.pendingConfig
+        cal.pendingConfig = ""
+        configWriteProc.exec([
+          "sh", "-c",
+          'mkdir -p "$(dirname "$1")" && printf "%s" "$2" > "$1"',
+          "sh", cal.configPath, payload
+        ])
+      }
     }
   }
 
@@ -227,6 +244,14 @@ Singleton {
   }
 
   function finishFetch() {
+    if ((cal.configs ?? []).length === 0) {
+      cal.rawEvents = []
+      cal.lastSync = 0
+      cal.error = ""
+      cal.loading = false
+      cal.fetchQueue = []
+      return
+    }
     const okNames = cal.succeededCalendars
     if (cal.fetchOk > 0) {
       let merged = cal.collectedEvents
@@ -242,6 +267,10 @@ Singleton {
     }
     cal.error = cal.fetchFail > 0 ? (cal.fetchOk > 0 ? "Some calendars failed" : "Calendar sync failed") : ""
     cal.loading = false
+    if (cal.resyncPending) {
+      cal.resyncPending = false
+      cal.beginFetch()
+    }
   }
 
   function saveCache() {
@@ -255,6 +284,73 @@ Singleton {
       'mkdir -p "$(dirname "$1")" && printf "%s" "$2" > "$1"',
       "sh", cal.cachePath, payload
     ])
+  }
+
+  function clampInterval(v) {
+    return Math.max(1, Math.min(1440, Math.round(Number(v) || 30)))
+  }
+
+  function writeConfigFile() {
+    const payload = JSON.stringify({ intervalMinutes: cal.intervalMinutes, calendars: cal.configs }, null, 2)
+    if (configWriteProc.running) {
+      cal.pendingConfig = payload
+      return
+    }
+    configWriteProc.exec([
+      "sh", "-c",
+      'mkdir -p "$(dirname "$1")" && printf "%s" "$2" > "$1"',
+      "sh", cal.configPath, payload
+    ])
+  }
+
+  function saveConfig(list, interval, fetch) {
+    const next = []
+    for (const c of (list ?? [])) {
+      if (!c) continue
+      const url = String(c.url ?? "").trim()
+      if (url === "") continue
+      let name = String(c.name ?? "").trim()
+      if (name === "") {
+        const hm = url.match(/^[a-z][a-z0-9+.-]*:\/\/([^/]+)/i)
+        name = (hm && hm[1]) ? hm[1] : ("Calendar " + (next.length + 1))
+      }
+      next.push({ name: name, url: url })
+    }
+    cal.configs = next
+    cal.intervalMinutes = cal.clampInterval(interval)
+    cal.configLoaded = true
+    cal.error = ""
+    cal.writeConfigFile()
+    if (fetch && next.length > 0) {
+      if (cal.loading) cal.resyncPending = true
+      else cal.beginFetch()
+    } else if (next.length === 0) {
+      cal.rawEvents = []
+      cal.lastSync = 0
+      cal.loading = false
+    }
+  }
+
+  function addCalendar(name, url) {
+    const u = String(url ?? "").trim()
+    if (u === "") return false
+    if ((cal.configs ?? []).some(c => c.url === u)) return false
+    const list = (cal.configs ?? []).slice()
+    list.push({ name: String(name ?? "").trim(), url: u })
+    cal.saveConfig(list, cal.intervalMinutes, true)
+    return true
+  }
+
+  function removeCalendar(index) {
+    const i = Number(index)
+    if (i < 0 || i >= (cal.configs ?? []).length) return
+    const list = (cal.configs ?? []).slice()
+    list.splice(i, 1)
+    cal.saveConfig(list, cal.intervalMinutes, list.length > 0)
+  }
+
+  function setIntervalMinutes(value) {
+    cal.saveConfig(cal.configs ?? [], cal.clampInterval(value), false)
   }
 
   function pad2(n) { return (n < 10 ? "0" : "") + n }

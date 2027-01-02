@@ -42,6 +42,7 @@ PanelWindow {
     { key: "keyboard", label: "Keyboard & Clipboard", icon: "keyboard" },
     { section: "MANAGEMENT" },
     { key: "integrations", label: "Integrations & Apps", icon: "apps" },
+    { key: "calendar", label: "Calendar", icon: "calendar_month" },
     { section: "SYSTEM" },
     { key: "audio", label: "Audio", icon: "volume_up" },
     { key: "system", label: "System", icon: "monitor_heart" }
@@ -78,7 +79,7 @@ PanelWindow {
 
   function selectItem(item) {
     if (!item || item.section !== undefined) return
-    if (["appearance", "desktopbar", "wallpaper", "audio", "system"].indexOf(item.key) !== -1) {
+    if (["appearance", "desktopbar", "wallpaper", "audio", "system", "calendar"].indexOf(item.key) !== -1) {
       root.page = item.key
       root.schemeOpen = false
       root.fontOpen = false
@@ -305,7 +306,8 @@ PanelWindow {
             text: root.page === "desktopbar" ? "Desktop Bar"
               : (root.page === "wallpaper" ? "Wallpaper"
                 : (root.page === "system" ? "System"
-                  : (root.page === "audio" ? "Audio" : "Appearance")))
+                  : (root.page === "audio" ? "Audio"
+                    : (root.page === "calendar" ? "Calendar" : "Appearance"))))
             color: root.pal.fg
             font.family: root.uiFont
             font.pixelSize: 19
@@ -319,7 +321,8 @@ PanelWindow {
           }
           Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: "DESKTOP"
+            text: ["appearance", "wallpaper", "desktopbar"].indexOf(root.page) !== -1 ? "DESKTOP"
+              : (root.page === "calendar" ? "MANAGEMENT" : "SYSTEM")
             color: root.pal.dim
             font.family: root.uiFont
             font.pixelSize: 9
@@ -338,7 +341,9 @@ PanelWindow {
                 ? "Performance, metrics, and session tools"
                 : (root.page === "audio"
                   ? "Output, input, and per-app volume"
-                  : "Themes, dynamic colors, and system typography")))
+                  : (root.page === "calendar"
+                    ? "External calendar subscriptions and synchronization"
+                    : "Themes, dynamic colors, and system typography"))))
           color: Qt.rgba(root.pal.fg.r, root.pal.fg.g, root.pal.fg.b, 0.62)
           font.family: root.uiFont
           font.pixelSize: 10
@@ -352,7 +357,7 @@ PanelWindow {
         }
 
         Flickable {
-          visible: root.page !== "wallpaper" && root.page !== "audio" && root.page !== "system"
+          visible: root.page !== "wallpaper" && root.page !== "audio" && root.page !== "system" && root.page !== "calendar"
           anchors { top: headerLine.bottom; topMargin: 14; left: parent.left; right: parent.right; bottom: parent.bottom }
           contentWidth: width
           contentHeight: pageCol.implicitHeight
@@ -812,6 +817,14 @@ PanelWindow {
           active: root.page === "wallpaper"
           anchors { top: headerLine.bottom; topMargin: 14; left: parent.left; right: parent.right; bottom: parent.bottom }
           source: active ? "../panels/WallpaperPanel.qml" : ""
+          onLoaded: if (item) item.pal = root.pal
+        }
+
+        Loader {
+          id: calendarPageLoader
+          active: root.page === "calendar"
+          anchors { top: headerLine.bottom; topMargin: 14; left: parent.left; right: parent.right; bottom: parent.bottom }
+          source: active ? "../panels/CalendarPanel.qml" : ""
           onLoaded: if (item) item.pal = root.pal
         }
 
