@@ -24,6 +24,7 @@ Item {
   property string remRepeat: "none"
   readonly property var sortedReminders: (Settings.reminders ?? []).slice().sort((a, b) =>
     String((a.date ?? "") + " " + (a.time ?? "")).localeCompare(String((b.date ?? "") + " " + (b.time ?? ""))))
+  readonly property var selectedEvents: CalendarSync.eventsForDate(root.selectedDate !== "" ? root.selectedDate : root.isoDate(clock.date))
 
   width: clockPill.width
   height: clockPill.height
@@ -132,6 +133,7 @@ Item {
     root.remRepeat = "none"
     root.open = true
     Weather.refresh()
+    CalendarSync.ensureFresh()
     remTimeInput.text = ""
     remTitleInput.text = ""
   }
@@ -376,6 +378,13 @@ Item {
                   cursorShape: Qt.PointingHandCursor
                   onClicked: root.selectedDate = dayCell.modelData.iso
                 }
+
+                Rectangle {
+                  visible: CalendarSync.eventsForDate(dayCell.modelData.iso).length > 0
+                  anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 2 }
+                  width: 4; height: 4; radius: 2
+                  color: dayCell.modelData.isToday ? pal.bg : pal.accent
+                }
               }
             }
           }
@@ -408,6 +417,110 @@ Item {
           }
 
           Rectangle { width: parent.width; height: 1; color: Qt.rgba(pal.fg.r, pal.fg.g, pal.fg.b, 0.08) }
+
+          Item {
+            width: parent.width
+            height: 22
+
+            Row {
+              anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+              spacing: 6
+
+              Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Agenda"
+                color: pal.fg
+                font.pixelSize: 11
+                font.weight: Font.DemiBold
+              }
+              Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: CalendarSync.statusText
+                color: CalendarSync.error !== "" ? "#ffb4ab" : pal.dim
+                font.pixelSize: 9
+              }
+            }
+
+            IconChip {
+              anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+              icon: "sync"
+              buttonSize: 24
+              tooltip: "Sync calendars now"
+              onClicked: CalendarSync.syncNow()
+            }
+          }
+
+          Column {
+            visible: root.selectedEvents.length > 0
+            width: parent.width
+            spacing: 4
+
+            Repeater {
+              model: root.selectedEvents.slice(0, 5)
+
+              Row {
+                required property var modelData
+                width: parent.width
+                spacing: 6
+
+                Text {
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: 78
+                  text: modelData.allDay
+                    ? "All day"
+                    : (String(modelData.startTime ?? "") + (String(modelData.endTime ?? "") !== "" && String(modelData.endTime) !== String(modelData.startTime) ? "–" + String(modelData.endTime) : ""))
+                  color: pal.accent
+                  font.pixelSize: 10
+                  elide: Text.ElideRight
+                }
+
+                Column {
+                  width: parent.width - 78 - 6
+                  spacing: 1
+
+                  Text {
+                    width: parent.width
+                    text: String(modelData.title ?? "")
+                    color: pal.fg
+                    font.pixelSize: 11
+                    elide: Text.ElideRight
+                  }
+                  Text {
+                    width: parent.width
+                    visible: text !== ""
+                    text: [String(modelData.calendar ?? ""), String(modelData.location ?? "")].filter(s => s !== "").join(" • ")
+                    color: pal.dim
+                    font.pixelSize: 9
+                    elide: Text.ElideRight
+                  }
+                }
+              }
+            }
+
+            Text {
+              visible: root.selectedEvents.length > 5
+              text: "+" + (root.selectedEvents.length - 5) + " more event" + (root.selectedEvents.length - 5 === 1 ? "" : "s")
+              color: pal.dim
+              font.pixelSize: 9
+            }
+          }
+
+          Text {
+            visible: root.selectedEvents.length === 0 && CalendarSync.configs.length > 0
+            width: parent.width
+            text: CalendarSync.loading ? "Syncing calendars..." : "No events"
+            color: pal.dim
+            font.pixelSize: 10
+          }
+
+          Text {
+            visible: CalendarSync.configs.length === 0
+            width: parent.width
+            text: "Add ICS URLs in ~/.config/kaleido-calendars.json"
+            color: pal.dim
+            font.pixelSize: 9
+            elide: Text.ElideRight
+          }
 
           Text {
             text: "Reminders • " + (root.selectedDate !== "" ? root.selectedDate.split("-").reverse().join("/") : Qt.formatDateTime(clock.date, "dd/MM/yyyy"))

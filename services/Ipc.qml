@@ -14,6 +14,7 @@ Singleton {
   signal lockRequested()
   signal settingsToggleRequested()
   signal keybindingsToggleRequested()
+  signal calendarSyncRequested()
 
   // Target IPC untuk keybinding Hyprland: qs ipc call ui launcher|clipboard|emoji|power|lock|settings|keybindings
   IpcHandler {
@@ -27,5 +28,6 @@ Singleton {
     function lock(): void { bus.lockRequested() }
     function settings(): void { bus.settingsToggleRequested() }
     function keybindings(): void { bus.keybindingsToggleRequested() }
+    function calendar(): void { bus.calendarSyncRequested() }
   }
 }

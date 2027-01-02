@@ -70,6 +70,13 @@ QtObject {
   readonly property int notificationCount: (Notifier.history?.length ?? 0) + (Notifier.persistedOnly?.length ?? 0)
 
   property SystemClock clock: SystemClock { id: clk; precision: SystemClock.Minutes }
+  function isoDate(d) {
+    const mm = String(d.getMonth() + 1).padStart(2, "0")
+    const dd = String(d.getDate()).padStart(2, "0")
+    return d.getFullYear() + "-" + mm + "-" + dd
+  }
+  readonly property string todayIso: lock.isoDate(clk.date)
+  readonly property var todayEvents: CalendarSync.eventsForDate(lock.todayIso)
 
   property Connections ipcLink: Connections {
     target: Ipc
@@ -353,6 +360,32 @@ QtObject {
             text: Qt.formatDateTime(clk.date, "dddd, dd MMMM yyyy")
             color: Theme.fg
             font.pixelSize: 16
+          }
+
+          Repeater {
+            model: lock.todayEvents.slice(0, 2)
+
+            Row {
+              required property var modelData
+              anchors.horizontalCenter: parent.horizontalCenter
+              spacing: 8
+
+              Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: modelData.allDay ? "All day" : String(modelData.startTime ?? "")
+                color: Theme.accent
+                font.pixelSize: 12
+                font.weight: Font.Medium
+              }
+              Text {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(360, implicitWidth)
+                text: String(modelData.title ?? "")
+                color: Theme.fg
+                font.pixelSize: 12
+                elide: Text.ElideRight
+              }
+            }
           }
         }
 

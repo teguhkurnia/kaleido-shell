@@ -12,5 +12,6 @@ singleton Weather Weather.qml
 singleton Reminders Reminders.qml
 singleton KeyboardState KeyboardState.qml
 singleton FontManager FontManager.qml
+singleton CalendarSync CalendarSync.qml
 # Hyprland padding adapter per layout
 LayoutPadding LayoutPadding.qml
